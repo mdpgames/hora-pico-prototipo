@@ -83,6 +83,7 @@
         else if (!siguiente) { b.classList.add('nuevo'); siguiente = n; }
       }
       this.siguiente = siguiente;
+      this.jefaEn = siguiente || this.estado.reduce((u, e, i) => (e.jugado ? i + 1 : u), 1); // todo jugado: la Jefa queda en el último
 
       // Regalo de regreso (se cuenta cuando pasa)
       if (G.datos.regaloPendiente) {
@@ -132,11 +133,21 @@
         }
       });
 
-      // La Jefa espera al lado del Día que sigue
-      if (this.siguiente) {
-        const p = pos[this.siguiente - 1], s = 120, bob = HP.menosMov() ? 0 : Math.sin(this.t * 3) * 3;
-        ctx.save(); ctx.translate(p.x - s * 0.5 - 70, p.y - s * 0.78 + bob);
-        Dd.jefaArte && Dd.jefaArte(ctx, 0, 0, s, 'saluda', 'contenta');
+      // Retrato de la Jefa en un globo redondo con pico, arriba del Día que sigue (como el avatar de los mapas de niveles)
+      if (this.jefaEn) {
+        const p = pos[this.jefaEn - 1], R0 = 40, bob = HP.menosMov() ? 0 : Math.sin(this.t * 3) * 4;
+        const cx = p.x, cy = p.y - 112 + bob;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy + 4, R0 + 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx - 14, cy + R0 - 4); ctx.lineTo(cx, cy + R0 + 18); ctx.lineTo(cx + 14, cy + R0 - 4); ctx.closePath();
+        ctx.fillStyle = '#FFF8EA'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.fillStyle = '#FFF8EA'; ctx.fill();
+        ctx.save(); ctx.clip();
+        const s = R0 * 3.1; // la cabeza de la Jefa ocupa el círculo
+        ctx.translate(cx - s * 0.52, cy - s * 0.36);
+        if (Dd.jefaArte) Dd.jefaArte(ctx, 0, 0, s, 'saluda', 'contenta');
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
         ctx.restore();
       }
 

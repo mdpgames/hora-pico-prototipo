@@ -331,10 +331,21 @@
           d.rr(ctx, c.x, c.y, c.w, c.h, 14);
           ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
         }
-        const m = HP.util.centro(c);
-        const t = c.w * 0.82;
-        if (c.tipo === 'medallon') { d.medallon(ctx, m.x, m.y + t * 0.2, t, 'crudo'); d.medallon(ctx, m.x, m.y - t * 0.06, t, 'crudo'); }
-        else d.papas(ctx, m.x, m.y + t * 0.04, t, 'crudo');
+        // Adentro, detrás del vidrio: estante, la comida apoyada y un vidrio con reflejos encima
+        const m = HP.util.centro(c), t = c.w * 0.66;
+        ctx.save();
+        d.rr(ctx, c.x + 2, c.y + 2, c.w - 4, c.h - 4, 8); ctx.clip();
+        ctx.fillStyle = 'rgba(214, 238, 246, 0.9)'; ctx.fillRect(c.x, c.y, c.w, c.h); // fondo frío de adentro
+        const yEst = c.y + c.h * 0.72;
+        ctx.fillStyle = '#B9CCD3'; ctx.fillRect(c.x, yEst, c.w, 5); // estante
+        ctx.fillStyle = '#8FA6AE'; ctx.fillRect(c.x, yEst + 5, c.w, 2);
+        if (c.tipo === 'medallon') { d.medallon(ctx, m.x, yEst - t * 0.2, t, 'crudo'); d.medallon(ctx, m.x, yEst - t * 0.42, t, 'crudo'); }
+        else d.papas(ctx, m.x, yEst - t * 0.42, t, 'crudo');
+        ctx.fillStyle = 'rgba(200, 236, 250, 0.28)'; ctx.fillRect(c.x, c.y, c.w, c.h); // vidrio
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineCap = 'round';
+        ctx.lineWidth = c.w * 0.07; ctx.beginPath(); ctx.moveTo(c.x + c.w * 0.18, c.y + c.h * 0.3); ctx.lineTo(c.x + c.w * 0.42, c.y + c.h * 0.08); ctx.stroke();
+        ctx.lineWidth = c.w * 0.035; ctx.beginPath(); ctx.moveTo(c.x + c.w * 0.2, c.y + c.h * 0.44); ctx.lineTo(c.x + c.w * 0.58, c.y + c.h * 0.1); ctx.stroke();
+        ctx.restore();
         ctx.restore();
       });
     }

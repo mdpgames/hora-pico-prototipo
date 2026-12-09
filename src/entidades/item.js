@@ -26,6 +26,7 @@
     }
 
     dibujar(ctx, t, enBandeja) {
+      if (this.arrastrado && !this.arriba) return; // el que se arrastra se dibuja último, encima de todo
       const D = HP.dibujo;
       HP.juice.posicion(this);
       ctx.save();

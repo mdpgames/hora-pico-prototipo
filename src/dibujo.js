@@ -421,7 +421,27 @@
   };
 
   // Dibujo de cada novedad para la Previa y el "Mañana:" del Resultado.
+  // Dibujo de cada novedad (Previa y "Mañana:"). Entra en un rectángulo de 1,7 s × s centrado en (cx, cy).
+  // Usa el arte del juego cuando está; si no, el dibujo por código.
   D.novedad = function (ctx, clave, cx, cy, s) {
+    const spr = (n, x, y, w) => { const i = HP.sprite && HP.sprite(n); if (!i) return false; const h = w * i.naturalHeight / i.naturalWidth; ctx.drawImage(i, x - w / 2, y - h, w, h); return h; };
+    const arte = HP.sprite && HP.sprite('mostrador');
+    if (arte) switch (clave) {
+      case 'plancha': if (spr('plancha-encendida', cx, cy + s * 0.48, s * 1.25)) { D.medallon(ctx, cx, cy - s * 0.02, s * 0.42, 'listo'); return; } break;
+      case 'freidora': if (spr('freidora-encendida', cx, cy + s * 0.48, s * 0.95)) { D.papas(ctx, cx, cy - s * 0.12, s * 0.42, 'listo'); return; } break;
+      case 'calentador': if (spr('calentador-encendido', cx, cy + s * 0.48, s * 1.1)) { D.hamburguesa(ctx, cx, cy + s * 0.12, s * 0.34, true); return; } break;
+      case 'puesto2': { // dos clientes, cada uno detrás de su Bandeja en el mostrador
+        const a1 = { cuerpo: 2, cabeza: 3, ancho: 0.9 }, a2 = { cuerpo: 4, cabeza: 1, ancho: 0.85 };
+        const t = s * 0.36, pies = cy + s * 0.34, yMo = cy + s * 0.24;
+        if (!D.clienteArte || !D.clienteArte(ctx, cx - s * 0.42, pies, t, a1, 'contento', 0, false)) break;
+        D.clienteArte(ctx, cx + s * 0.42, pies, t, a2, 'contento', 0, false);
+        const mo = HP.sprite('mostrador');
+        ctx.drawImage(mo, 0, 0, mo.naturalWidth, mo.naturalHeight * 0.45, cx - s * 0.85, yMo, s * 1.7, s * 0.3);
+        ctx.fillStyle = C.contorno; ctx.fillRect(cx - s * 0.85, yMo + s * 0.3 - 2, s * 1.7, 2);
+        [-1, 1].forEach(k => { if (!spr('bandeja', cx + k * s * 0.42, yMo + s * 0.06, s * 0.48)) { D.rr(ctx, cx + k * s * 0.42 - s * 0.3, yMo, s * 0.6, s * 0.12, 6); relleno(ctx, '#F4E9D8', 2); } });
+        return;
+      }
+    }
     switch (clave) {
       case 'plancha':
         D.rr(ctx, cx - s * 0.55, cy - s * 0.3, s * 1.1, s * 0.6, s * 0.12); relleno(ctx, '#9AA3A8');
@@ -456,6 +476,7 @@
         }
         break;
       case 'fiesta':
+        ctx.beginPath(); ctx.moveTo(cx - s * 0.7, cy - s * 0.2); ctx.quadraticCurveTo(cx, cy - s * 0.05, cx + s * 0.7, cy - s * 0.2); ctx.lineWidth = 3; ctx.strokeStyle = C.contorno; ctx.stroke();
         ['#E5413A', '#FFC93C', '#1F9E89', '#4A90C2'].forEach((col, i) => {
           ctx.fillStyle = col;
           ctx.beginPath();

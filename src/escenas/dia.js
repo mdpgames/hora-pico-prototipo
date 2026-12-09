@@ -170,6 +170,15 @@
         if (!this.avisado20 && this.duracion - this.reloj <= 20) { this.avisado20 = true; HP.audio.tocar('quedan20'); }
         if (!this.cerrado && this.reloj >= this.duracion) { this.cerrado = true; this.programa.length = 0; HP.audio.tocar('cierre'); }
       }
+      // Nunca más de 4 s con un Puesto libre y nadie esperando (pedido de Lutte, 09/12/2026):
+      // si pasa, el resto del programa se adelanta para que el siguiente llegue ya (mismos clientes, mismo espaciado).
+      const libre = this.puestos.some(p => !p.cliente) && this.fila.length === 0;
+      this.tLibre = libre ? (this.tLibre || 0) + dt : 0;
+      if (!this.cerrado && this.programa.length && this.tLibre >= HP.CFG.esperaMaxS && this.programa[0].t > this.reloj) {
+        const adelanto = this.programa[0].t - this.reloj;
+        this.programa.forEach(c => { c.t -= adelanto; });
+        this.tLibre = 0;
+      }
       while (!this.cerrado && this.programa.length && this.programa[0].t <= this.reloj) this.llegaCliente(this.programa.shift());
 
       this.puestos.forEach(p => {
@@ -466,7 +475,118 @@
     },
 
     // ---- Entrada
+    // ---- Entrada. Tocar y arrastrar hacen lo mismo [07-R11, R12] (pedido de Lutte, 09/12/2026):
+    // sobre algo que se puede llevar, la acción espera a soltar; si se movió, es un arrastre.
     alPresionar(p) {
+      if (this.simulando || this.recordatorio || this.pausado || this.terminado) return this.tocar(p);
+      const f = this.fuenteArrastre(p);
+      if (!f) return this.tocar(p);
+      this.pendiente = { p, f };
+      this.tSinToque = 0; this.mano = null;
+      if (f.item) HP.juice.aplastar(f.item, 1.12, 0.9, 120); // respuesta inmediata al toque [08-R33]
+      else f.comp.sacudir = 80;
+    },
+
+    // ¿Hay algo para llevar debajo del dedo? Un ítem listo o quemado (o un vaso lleno), o un compartimento de la Heladera.
+    fuenteArrastre(p) {
+      const E = this.estaciones;
+      for (const k of ['plancha', 'freidora', 'bebidas', 'calentador']) {
+        if (!this.activa(k)) continue;
+        const l = this.lugarElegido(k, p);
+        if (l && l.item && l.item.estado !== 'crudo') return { k, l, item: l.item };
+        if (l) return null; // tocó esta estación pero no hay nada para llevar
+      }
+      if (this.activa('heladera')) {
+        const inf = r => U.inflar(r, HP.CFG.toque.inflar);
+        for (const comp of E.heladera.compartimentos) if (U.dentro(p, inf(comp)) && this.activa(comp.destino)) return { comp };
+      }
+      return null;
+    },
+
+    // Qué lugar de una estación toca el punto: el lugar mismo o, si tocó otra parte de la estación,
+    // el lugar con algo listo más cercano (después quemado, después crudo; en la Máquina, el vaso o el primer lugar).
+    lugarElegido(k, p) {
+      const est = this.estaciones[k], inf = r => U.inflar(r, HP.CFG.toque.inflar);
+      for (const l of est.lugares) if (U.dentro(p, inf(l))) return l;
+      if (!U.dentro(p, inf(est.rect))) return null;
+      const peso = l => !l.item ? 9 : l.item.estado === 'listo' ? 0 : l.item.estado === 'quemado' ? 1 : 2;
+      let mejor = null, mp = 99, md = 1e9;
+      est.lugares.forEach(l => {
+        const w = peso(l), c = U.centro(l), d = (c.x - p.x) ** 2 + (c.y - p.y) ** 2;
+        if (w < mp || (w === mp && d < md)) { mejor = l; mp = w; md = d; }
+      });
+      if (mejor && !mejor.item && k !== 'bebidas') return null; // estación vacía: no hay nada que hacer
+      return mejor;
+    },
+
+    alArrastrar(p) {
+      const pe = this.pendiente;
+      if (!pe) return;
+      if (!this.arrastre) {
+        const f = pe.f;
+        if (f.item) {
+          const it = f.item;
+          if ((f.k === 'plancha' || f.k === 'freidora') && it.estado === 'listo' && this.estaciones[f.k].enPerfecto(f.l, this)) this.perfectoHecho(it);
+          it._vuelo = null; it.arrastrado = true;
+          this.arrastre = { item: it, l: f.l, k: f.k, origen: U.centro(f.l), y0: it.y - U.centro(f.l).y };
+        } else {
+          const it = new HP.Item(f.comp.tipo, 'crudo');
+          it.arrastrado = true; it.esc = 1;
+          this.arrastre = { item: it, comp: f.comp };
+        }
+        HP.audio.tocar('pop');
+      }
+      const it = this.arrastre.item;
+      it.x = p.x; it.y = p.y - 14; // un poco arriba del dedo, para que no lo tape [01-R24]
+    },
+
+    alSoltar(p, info) {
+      const a = this.arrastre, pe = this.pendiente;
+      this.arrastre = null; this.pendiente = null;
+      if (a) return this.soltarArrastre(a, p);
+      if (pe) this.tocar(pe.p);
+    },
+
+    soltarArrastre(a, p) {
+      const it = a.item, E = this.estaciones, L = HP.L(), inf = r => U.inflar(r, HP.CFG.toque.inflar);
+      it.arrastrado = false;
+      // Desde la Heladera: se suelta sobre su estación (Plancha o Freidora) y empieza a cocinarse
+      if (a.comp) {
+        const dest = E[a.comp.destino];
+        if (U.dentro(p, inf(dest.rect)) || dest.lugares.some(l => U.dentro(p, inf(l)))) {
+          const l = dest.libre();
+          if (!l) { this.fallo(a.comp); return; }
+          const nuevo = dest.empezar(l), c1 = U.centro(l);
+          nuevo.x = p.x; nuevo.y = p.y;
+          HP.juice.volar(nuevo, c1, 160);
+        } else HP.audio.tocar('toque');
+        return;
+      }
+      const l = a.l, quitar = () => { if (l.item === it) l.item = null; };
+      quitar.desde = a.k;
+      const volver = () => HP.tweens.agregar(it, { x: a.origen.x, y: a.origen.y + (a.y0 || 0) }, 180, HP.ease.salida);
+      // a una Bandeja (o al cliente de ese Puesto)
+      for (const pu of this.puestos) {
+        const c = pu.cliente, zc = L.zonaCliente;
+        const zonaCliente = c && c.estado === 'puesto' ? { x: pu.cx - 90, y: zc.y, w: 180, h: zc.h } : null;
+        if (U.dentro(p, inf(pu.bandeja.rect)) || (zonaCliente && U.dentro(p, zonaCliente))) {
+          if (it.estado === 'listo' && c && c.estado === 'puesto' && pu.bandeja.falta(it.producto, c)) { quitar(); this.alBandeja(it, pu); this.fallos = 0; }
+          else { volver(); this.fallo(it); }
+          return;
+        }
+      }
+      // al Tacho
+      if (this.activa('tacho') && U.dentro(p, inf(E.tacho.rect))) { this.tirar(it, quitar); return; }
+      // al Calentador
+      if (a.k !== 'calentador' && this.activa('calentador') && U.dentro(p, inf(E.calentador.rect))) {
+        if (it.estado === 'listo' && E.calentador.libre()) { quitar(); this.alCalentador(it); }
+        else { volver(); this.fallo(it); }
+        return;
+      }
+      volver();
+    },
+
+    tocar(p) {
       if (this.recordatorio) { this.cerrarRecordatorio(); return; }
       if (this.pausado || this.terminado) return;
       this.tSinToque = 0;
@@ -506,8 +626,8 @@
       for (const k of ['plancha', 'freidora', 'bebidas', 'calentador']) {
         if (!this.activa(k)) continue;
         const est = E[k];
-        for (const l of est.lugares) {
-          if (!U.dentro(p, inf(l))) continue;
+        { const l = this.lugarElegido(k, p);
+          if (!l) continue;
           if (l.item) {
             const it = l.item;
             if (it.estado === 'crudo') {
@@ -754,6 +874,14 @@
       HP.particulas.dibujar(ctx);
       HP.ayuda.dibujar(ctx, this);
       this.dibujarHud(ctx);
+
+      // ítem arrastrado: más grande, con sombra, encima de todo
+      if (this.arrastre) {
+        const it = this.arrastre.item, t = it.tipo === 'agua' ? 70 : 84;
+        ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#000';
+        ctx.beginPath(); ctx.ellipse(it.x, it.y + t * 0.55, t * 0.4, t * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        it.arriba = true; it.esc = 1.15; it.dibujar(ctx, t, false); it.arriba = false; it.esc = 1;
+      }
 
       this.textos.forEach(t => {
         ctx.save();

@@ -32,6 +32,9 @@
       return { x: x0 + paso * k, y: r.y + r.h / 2 + 2 };
     }
 
+    // Más grande si hay menos cosas: una sola comida llena la Bandeja (pedido de Lutte, 09/12/2026)
+    escala(total) { return total <= 1 ? 1.45 : total === 2 ? 1.15 : 1; }
+
     // Pone el item en su hueco y devuelve el destino (para animar el vuelo).
     poner(item, cliente) {
       const k = this.huecoLibre(item.producto, cliente);
@@ -74,12 +77,14 @@
           if (this.items.some(i => i.hueco === k)) return;
           const p = this.posicion(k, cliente.pedido.length);
           ctx.save();
-          if (prod === 'hamburguesa') { ctx.globalAlpha = 0.9; D.hamburguesa(ctx, p.x, p.y + 6, 60, false); }
-          else { ctx.globalAlpha = 0.22; D.producto(ctx, prod, p.x, p.y, 52); }
+          const e = this.escala(cliente.pedido.length);
+          if (prod === 'hamburguesa') { ctx.globalAlpha = 0.9; D.hamburguesa(ctx, p.x, p.y + 6 * e, 60 * e, false); }
+          else { ctx.globalAlpha = 0.22; D.producto(ctx, prod, p.x, p.y, 52 * e); }
           ctx.restore();
         });
       }
-      this.items.forEach(it => it.dibujar(ctx, it.tipo === 'agua' ? 56 : 60, true));
+      const e = this.escala(cliente && cliente.pedido ? cliente.pedido.length : this.items.length);
+      this.items.forEach(it => it.dibujar(ctx, (it.tipo === 'agua' ? 56 : 60) * e, true));
       if (completa) D.tilde(ctx, r.x + r.w - 8, r.y + 6, 18);
       ctx.restore();
     }

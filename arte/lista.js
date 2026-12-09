@@ -5,7 +5,7 @@ window.ARTE_LISTA = [
   // estaciones (hoja 2026-12-09_estaciones)
   'plancha', 'plancha-encendida', 'freidora', 'freidora-encendida', 'bebidas', 'calentador', 'calentador-encendido', 'tacho', 'heladera', 'heladera-abierta', 'bandeja',
   // clientes por piezas (hoja 2026-12-09_clientes); cabezas y caras con la celda entera para alinearlas
-  'cuerpo-1', 'cuerpo-2', 'cuerpo-3', 'cuerpo-4', 'cuerpo-5', 'cabeza-1', 'cabeza-2', 'cabeza-3', 'cabeza-4', 'cabeza-5',
+  'cuerpo-1', 'cuerpo-2', 'cuerpo-3', 'cuerpo-4', 'cuerpo-5', 'cuerpo-1-piel', 'cuerpo-2-piel', 'cuerpo-3-piel', 'cuerpo-4-piel', 'cuerpo-5-piel', 'cabeza-1', 'cabeza-2', 'cabeza-3', 'cabeza-4', 'cabeza-5',
   'cabeza-1-piel', 'cabeza-2-piel', 'cabeza-3-piel', 'cabeza-4-piel', 'cabeza-5-piel', // máscaras de piel (herramientas/mascaras-piel.ps1)
   'cara-contento', 'cara-neutro', 'cara-impaciente', 'cara-enojado', 'cara-feliz',
   // la Jefa (hoja 2026-12-09_jefa), con la celda entera para alinear las caras

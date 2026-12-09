@@ -249,8 +249,9 @@ html, body {
 }
 
 /* La Jefa asoma al costado del panel del Resultado */
-.jefa-costado { position: absolute; left: -170px; bottom: 30px; animation: entraJefa 420ms 120ms var(--rebote) both; }
-@keyframes entraJefa { from { transform: translateX(60px); opacity: 0; } }
+.jefa-costado { position: absolute; left: 18px; bottom: 0; animation: entraJefa 420ms 120ms var(--rebote) both; }
+.panel.resultado { padding-left: 230px; padding-right: 36px; }
+@keyframes entraJefa { from { transform: translateY(40px); opacity: 0; } }
 .panel.resultado { padding-top: 54px; }
 .resultado .titulo-grande { font-size: 40px; margin: 6px 0 2px; }
 

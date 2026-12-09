@@ -28,6 +28,7 @@
       premioEstrella: [10, 15, 25], // × número de Local, solo la primera vez que se gana cada estrella
     },
     sueldoPorLocal: 100,     // al terminar cada Local: +100 × número de Local
+    esperaMaxS: 4,           // con un Puesto libre y nadie en la Fila, el próximo cliente llega a más tardar en 4 s
     entregaSolaS: 0.35,      // la Bandeja completa se entrega sola después de esto (se ve brillar un instante)
     regresoHoras: 8,         // regalo de regreso: la primera Propina vale doble
     estrellasParaAbrir: 0.60, // 60 % de las estrellas posibles en Días con Meta
