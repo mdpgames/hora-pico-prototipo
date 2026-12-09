@@ -26,8 +26,7 @@
   // Devuelve { punto, que } con lo más útil para tocar, o null.
   A.sugerencia = function (dia) {
     const E = dia.estaciones, C = U.centro;
-    // 1) Bandeja completa: entregar
-    for (const p of dia.puestos) if (p.cliente && p.cliente.estado === 'puesto' && p.bandeja.completa(p.cliente)) return { punto: C(p.bandeja.rect), que: 'entregar' };
+    // 1) Bandeja completa: se entrega sola (no hace falta señalarla)
     // 2) Lo listo o quemado en Plancha y Freidora
     for (const k of ['plancha', 'freidora']) {
       if (!dia.activa(k)) continue;

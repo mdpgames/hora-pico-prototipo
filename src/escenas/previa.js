@@ -12,7 +12,7 @@
       const capa = d.capa();
       const panel = d.el('div', 'panel previa', null, capa);
       const fila = d.el('div', 'previa-fila', null, panel);
-      d.dibujo(180, 180, ctx => { if (!HP.dibujo.jefaArte(ctx, 0, 0, 180, 'senala', 'contenta')) HP.dibujo.jefa(ctx, 90, 50, 110, 'feliz'); }, fila, 'jefa');
+      d.dibujo(180, 180, ctx => { if (!HP.dibujo.jefaEnMostrador(ctx, 180, 'senala', 'contenta')) HP.dibujo.jefa(ctx, 90, 50, 110, 'feliz'); }, fila, 'jefa');
       const der = d.el('div', 'previa-texto', null, fila);
       if (R.novedad) d.dibujo(220, 130, ctx => HP.dibujo.novedad(ctx, R.novedad, 110, 65, 130), der, 'novedad');
 

@@ -15,11 +15,12 @@
       ctx.fillStyle = '#FFC93C'; ctx.fill(); ctx.stroke();
       D().rr(ctx, cx - 40, cy + 10, 80, 12, 6); ctx.fillStyle = '#C68E5A'; ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(cx, cy - 24, 6, 0, Math.PI * 2); ctx.fillStyle = '#FFC93C'; ctx.fill(); ctx.stroke();
-    } else if (k === 'parlante') { // parlante con ondas
-      D().rr(ctx, cx - 26, cy - 34, 52, 68, 10); ctx.fillStyle = '#5C6670'; ctx.fill(); ctx.stroke();
-      [[-14, 9], [16, 14]].forEach(([dy, r]) => { ctx.beginPath(); ctx.arc(cx, cy + dy, r, 0, Math.PI * 2); ctx.fillStyle = '#9AA3A8'; ctx.fill(); ctx.stroke(); });
-      ctx.lineWidth = 4;
-      [36, 46].forEach(r => { ctx.beginPath(); ctx.arc(cx + 18, cy, r, -0.5, 0.5); ctx.stroke(); });
+    } else if (k === 'parlante') { // parlante con ondas, todo dentro del dibujo
+      const px = cx - 16;
+      D().rr(ctx, px - 24, cy - 34, 48, 68, 10); ctx.fillStyle = '#5C6670'; ctx.fill(); ctx.stroke();
+      [[-14, 9], [14, 13]].forEach(([dy, r]) => { ctx.beginPath(); ctx.arc(px, cy + dy, r, 0, Math.PI * 2); ctx.fillStyle = '#9AA3A8'; ctx.fill(); ctx.stroke(); });
+      ctx.lineCap = 'round';
+      [14, 24, 34].forEach(r => { ctx.beginPath(); ctx.arc(px + 24, cy, r, -0.6, 0.6); ctx.stroke(); });
     } else {
       D().estacionGenerica && D().estacionGenerica(ctx, k, w, h);
     }

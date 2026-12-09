@@ -172,6 +172,11 @@
       }
       while (!this.cerrado && this.programa.length && this.programa[0].t <= this.reloj) this.llegaCliente(this.programa.shift());
 
+      this.puestos.forEach(p => {
+        if (p.entregaEn == null) return;
+        p.entregaEn -= dt;
+        if (p.entregaEn <= 0) { p.entregaEn = null; this.entregar(p); }
+      });
       for (const k in this.estaciones) if (this.activa(k)) this.estaciones[k].actualizar(dt, this);
       this.clientes.slice().forEach(c => c.actualizar(dt, this));
 
@@ -202,6 +207,13 @@
       const L = HP.L();
       if (this.reglas.paciencia_s == null) datos.paciencia_s = 9999;
       const c = new HP.Cliente(this.siguienteId++, datos, this.azar);
+      // que no se repita la cabeza ni el cuerpo de alguien que ya está en pantalla (si hay de dónde elegir)
+      const elegir = (k) => {
+        const usados = this.clientes.map(o => o.aspecto[k]);
+        const libres = [1, 2, 3, 4, 5].filter(n => !usados.includes(n));
+        if (libres.length && usados.includes(c.aspecto[k])) c.aspecto[k] = libres[this.azar.entero(0, libres.length - 1)];
+      };
+      elegir('cabeza'); elegir('cuerpo');
       this.clientes.push(c);
       HP.audio.tocar('llega');
       c.x = -70; c.piesY = L.pies; c.esc = 0.72;
@@ -285,6 +297,8 @@
           HP.audio.tocar('completa');
           const r = puesto.bandeja.rect;
           HP.particulas.anillo(r.x + r.w / 2, r.y + r.h / 2, '#FFD84A', 90);
+          // Entrega sola (pedido de Lutte, 09/12/2026): un instante para que se vea la Bandeja completa
+          puesto.entregaEn = HP.CFG.entregaSolaS;
         }
       });
       return true;
@@ -658,11 +672,17 @@
       // azulejos
       const sh = ih - corte; sw = Math.min(iw, sh * W / (H - yb));
       ctx.drawImage(f, (iw - sw) / 2, corte, sw, sh, 0, yb, W, H - yb);
-      // mesada: las máquinas se apoyan sobre ella
-      const yMesa = L.cocinaY + (L.mesadaY || 120);
-      ctx.drawImage(me, -14, yMesa, W + 28, H - yMesa + 30);
-      // mostrador
-      ctx.drawImage(mo, -12, L.mostrador.y - 16, W + 24, L.mostrador.h + 30);
+      // mesada: sin deformar; las patas de las máquinas apoyan sobre la tapa (al 25 % del dibujo). Lo de abajo sale de pantalla.
+      const kMe = (W + 28) / me.naturalWidth, hMe = me.naturalHeight * kMe;
+      (L.mesas || [L.cocinaY + 200]).forEach(y => ctx.drawImage(me, -14, y - hMe * 0.25, W + 28, hMe));
+      // mostrador: sin deformar, se ve la tapa y el canto; abajo, borde y sombra sobre la pared de la cocina
+      const kMo = (W + 24) / mo.naturalWidth, yMo = L.mostrador.y - 16;
+      const altoMo = Math.min(mo.naturalHeight * kMo, L.cocinaY - 2 - yMo), corteMo = altoMo / kMo;
+      const gr = ctx.createLinearGradient(0, yMo + altoMo, 0, yMo + altoMo + 16);
+      gr.addColorStop(0, 'rgba(59,36,24,0.28)'); gr.addColorStop(1, 'rgba(59,36,24,0)');
+      ctx.fillStyle = gr; ctx.fillRect(0, yMo + altoMo, W, 16);
+      ctx.drawImage(mo, 0, 0, mo.naturalWidth, corteMo, -12, yMo, W + 24, altoMo);
+      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(0, yMo + altoMo - 3, W, 3);
       return true;
     },
 
@@ -682,10 +702,6 @@
         ctx.strokeStyle = '#D8C8AE'; ctx.lineWidth = 2;
         for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, L.cocinaY); ctx.lineTo(x, H); ctx.stroke(); }
       }
-
-      // Fila: alfombra
-      const F = L.fila;
-      D.rr(ctx, F.x, F.y + F.h - 30, F.w, 34, 14); ctx.fillStyle = '#D9C2E8'; ctx.fill();
 
       this.puestos.forEach(pu => {
         ctx.fillStyle = 'rgba(59,36,24,0.12)';

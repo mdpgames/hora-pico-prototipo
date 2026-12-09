@@ -28,6 +28,7 @@
       premioEstrella: [10, 15, 25], // × número de Local, solo la primera vez que se gana cada estrella
     },
     sueldoPorLocal: 100,     // al terminar cada Local: +100 × número de Local
+    entregaSolaS: 0.35,      // la Bandeja completa se entrega sola después de esto (se ve brillar un instante)
     regresoHoras: 8,         // regalo de regreso: la primera Propina vale doble
     estrellasParaAbrir: 0.60, // 60 % de las estrellas posibles en Días con Meta
 
@@ -66,32 +67,33 @@
         hud: { alto: 70, fila: 35, plata: 40, racha: 200, faltan: 470, meta: { x: 300, w: 420 }, reloj: 1030, pausaDer: 14 },
         fila: { x: 20, y: 120, w: 190, h: 250 },
         puestos: { centroX: 745, ancho: 250, area: 1040 },
-        pies: 360, globoY: 108, corazonesY: 374, zonaCliente: { y: 110, h: 260 },
+        pies: 394, globoY: 120, corazonesY: 374, zonaCliente: { y: 120, h: 260 }, // pies detrás del mostrador: el corte de la cadera no se ve
         bandeja: { y: 395, w: 200, h: 86 },
-        mostrador: { y: 388, h: 112 }, cocinaY: 502,
+        mostrador: { y: 388, h: 112 }, cocinaY: 502, mesas: [700], // mesas: línea donde apoyan las patas de las máquinas (una por fila)
         salidaX: 1380,
-        heladera: { x: 18, y: 540, w: 222, h: 160 },
-        plancha: { x: 258, y: 540, w: 270, h: 160 },
-        calentador: { x: 546, y: 540, w: 236, h: 160 },
-        freidora: { x: 800, y: 540, w: 170, h: 160 },
-        bebidas: { x: 988, y: 540, w: 160, h: 160 },
-        tacho: { x: 1166, y: 560, w: 96, h: 130 },
+        // anchos según la forma de cada dibujo (el sprite ocupa todo el ancho y puede subir hasta 1,2 × el alto)
+        heladera: { x: 18, y: 540, w: 196, h: 160 },
+        plancha: { x: 228, y: 540, w: 272, h: 160 },
+        calentador: { x: 514, y: 540, w: 236, h: 160 },
+        freidora: { x: 764, y: 540, w: 230, h: 160 },
+        bebidas: { x: 1008, y: 540, w: 138, h: 160 },
+        tacho: { x: 1160, y: 560, w: 104, h: 130 },
       },
       vertical: {
         w: 720, h: 1280,
         hud: { alto: 120, fila: 35, plata: 40, racha: 190, faltan: 330, meta: { x: 40, w: 640, y: 90 }, reloj: 470, pausaDer: 14 },
         fila: { x: 10, y: 420, w: 170, h: 200 },
         puestos: { centroX: 455, ancho: 250, area: 520 },
-        pies: 610, globoY: 360, corazonesY: 624, zonaCliente: { y: 360, h: 260 },
+        pies: 644, globoY: 372, corazonesY: 624, zonaCliente: { y: 372, h: 260 },
         bandeja: { y: 645, w: 200, h: 86 },
-        mostrador: { y: 638, h: 112 }, cocinaY: 752,
+        mostrador: { y: 638, h: 112 }, cocinaY: 752, mesas: [970, 1185],
         salidaX: 820,
-        heladera: { x: 18, y: 790, w: 222, h: 180 },
-        plancha: { x: 258, y: 790, w: 270, h: 180 },
-        freidora: { x: 546, y: 790, w: 156, h: 180 },
-        calentador: { x: 18, y: 1000, w: 260, h: 180 },
-        bebidas: { x: 296, y: 1000, w: 170, h: 180 },
-        tacho: { x: 500, y: 1030, w: 110, h: 140 },
+        heladera: { x: 14, y: 790, w: 196, h: 180 },
+        plancha: { x: 220, y: 790, w: 272, h: 180 },
+        bebidas: { x: 506, y: 790, w: 130, h: 180 },
+        calentador: { x: 14, y: 1010, w: 250, h: 175 },
+        freidora: { x: 280, y: 1010, w: 230, h: 175 },
+        tacho: { x: 560, y: 1040, w: 120, h: 145 },
       },
     },
   };

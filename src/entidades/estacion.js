@@ -3,6 +3,20 @@
   'use strict';
   const D = () => HP.dibujo;
 
+  // Rect donde se dibuja el sprite de una estación: ocupa todo el ancho de su lugar y puede pasarse
+  // un poco hacia arriba (hasta 1,2 × el alto), apoyado abajo. Así los lugares caen siempre sobre el dibujo.
+  // Sin sprite, es el rect de la estación (el dibujo por código usa las mismas fracciones).
+  function marco(nombre, r) {
+    const i = HP.sprite(nombre);
+    if (!i) return { x: r.x, y: r.y, w: r.w, h: r.h };
+    let w = r.w, h = w * i.naturalHeight / i.naturalWidth;
+    if (h > r.h * 1.2) { h = r.h * 1.2; w = h * i.naturalWidth / i.naturalHeight; }
+    return { x: r.x + (r.w - w) / 2, y: r.y + r.h - h, w, h };
+  }
+  // Lugar cuadrado de lado t centrado en (fx, fy), fracciones del marco
+  const lugar = (m, fx, fy, t) => ({ x: m.x + m.w * fx - t / 2, y: m.y + m.h * fy - t / 2, w: t, h: t, item: null, t: 0 });
+  HP.marcoEstacion = marco;
+
   function lugaresEnFila(rect, n, tam, yOff) {
     const sep = (rect.w - n * tam) / (n + 1);
     const out = [];
@@ -18,9 +32,28 @@
       this.rect = rect;
       this.cfg = cfg;
       this.tipoItem = tipoItem;
-      // con Mejoras entran más lugares: se achican para que quepan
-      const tam = Math.min(cantidad > 1 ? 104 : 120, (rect.w - 12) / cantidad - 6);
-      this.lugares = lugaresEnFila(rect, cantidad, tam, 36 + (104 - Math.min(104, tam)) / 2);
+      this.armar(cantidad);
+    }
+    // Plancha: los lugares van sobre la plancha, en fila (con Mejoras entran 3 o 4, más chicos).
+    // Freidora: una canasta por freidora; la Freidora doble son dos freidoras lado a lado.
+    armar(n) {
+      const r = this.rect;
+      if (this.nombre === 'plancha') {
+        const m = marco('plancha', r);
+        this.marcos = [m];
+        const xs = { 1: [0.5], 2: [0.32, 0.68], 3: [0.24, 0.5, 0.76], 4: [0.19, 0.395, 0.605, 0.81] }[n] || [0.5];
+        const t = m.w * Math.min(0.36, 0.8 / n);
+        this.lugares = xs.map(fx => lugar(m, fx, 0.32, t));
+      } else {
+        const ancho = r.w / n;
+        this.marcos = []; this.lugares = [];
+        for (let i = 0; i < n; i++) {
+          const m = marco('freidora', { x: r.x + i * ancho, y: r.y, w: ancho, h: r.h });
+          this.marcos.push(m);
+          const l = lugar(m, 0.5, 0.36, m.w * 0.6); l.marco = i;
+          this.lugares.push(l);
+        }
+      }
     }
     libre() { return this.lugares.find(l => !l.item) || null; }
 
@@ -92,9 +125,21 @@
 
     dibujar(ctx, dia) {
       const d = D(), r = this.rect;
-      const encendida = this.lugares.some(l => l.item);
-      const conSprite = d.imagenEn(ctx, this.nombre + (encendida ? '-encendida' : ''), r);
+      let conSprite = true;
+      this.marcos.forEach((m, i) => {
+        const suyos = this.nombre === 'plancha' ? this.lugares : this.lugares.filter(l => l.marco === i);
+        const nombre = this.nombre + (suyos.some(l => l.item) ? '-encendida' : '');
+        const spr = HP.sprite(nombre);
+        if (spr) ctx.drawImage(spr, m.x, m.y, m.w, m.h);
+        else conSprite = false;
+      });
       if (!conSprite) d.panel(ctx, r.x, r.y, r.w, r.h, this.nombre === 'plancha' ? '#9AA3A8' : '#B9A27A', 20);
+      // en la Plancha, cada lugar se marca con un óvalo punteado (el dibujo no trae marcas: dependen de la Mejora)
+      if (conSprite && this.nombre === 'plancha') {
+        ctx.save(); ctx.setLineDash([7, 6]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,236,210,0.55)';
+        this.lugares.forEach(l => { const c = HP.util.centro(l); ctx.beginPath(); ctx.ellipse(c.x, c.y, l.w * 0.42, l.w * 0.24, 0, 0, Math.PI * 2); ctx.stroke(); });
+        ctx.restore();
+      }
       const seQuema = dia.reglas.seQuema && !HP.DBG.nuncaSeQuema;
       this.lugares.forEach(l => {
         const c = HP.util.centro(l);
@@ -116,7 +161,7 @@
           d.anillo(ctx, c.x, c.y, l.w * 0.5, resto, 'perfecto');
           ctx.restore();
         } else d.anillo(ctx, c.x, c.y, l.w * 0.5, prog, f, titila);
-        l.item.dibujar(ctx, Math.min(this.nombre === 'plancha' ? 84 : 76, l.w * 0.85));
+        l.item.dibujar(ctx, l.w * 0.85);
         const ix = c.x + l.w * 0.4, iy = c.y - l.w * 0.38;
         if (perfecto) d.estrellaIcono(ctx, ix, iy, 17);
         else if (f === 'listo' || (f === 'aviso' && titila)) d.tilde(ctx, ix, iy, 15);
@@ -132,8 +177,14 @@
       this.nombre = 'bebidas';
       this.rect = rect;
       this.cfg = cfg;
-      this.lugares = [{ x: rect.x + rect.w / 2 - 48, y: rect.y + 56, w: 96, h: 96, item: null, t: 0 }];
-      this.canilla = { x: rect.x + rect.w / 2 - 40, y: rect.y + 6, w: 80, h: 44 };
+      // el vaso se apoya en la rejilla, debajo de la canilla; tocar la máquina (tanque y canilla) llena
+      const m = this.marco = marco('bebidas', rect);
+      this.tamVaso = Math.min(84, m.w * 0.56);
+      const altoVaso = this.tamVaso * 0.66 * 140 / 106;
+      const cy = m.y + m.h * 0.87 - altoVaso / 2;
+      this.lugares = [{ x: m.x + m.w / 2 - 40, y: cy - 40, w: 80, h: 80, item: null, t: 0 }];
+      this.canilla = { x: m.x + m.w * 0.08, y: m.y + m.h * 0.04, w: m.w * 0.84, h: m.h * 0.58 };
+      this.pico = { x: m.x + m.w * 0.5, y: m.y + m.h * 0.6 };
     }
     libre() { return this.lugares.find(l => !l.item) || null; }
     empezar(lugar) {
@@ -171,7 +222,9 @@
     dibujar(ctx, dia) {
       const d = D(), r = this.rect;
       const c = this.canilla;
-      if (!d.imagenEn(ctx, 'bebidas', r)) {
+      const spr = HP.sprite('bebidas');
+      if (spr) ctx.drawImage(spr, this.marco.x, this.marco.y, this.marco.w, this.marco.h);
+      else {
         d.panel(ctx, r.x, r.y, r.w, r.h, '#D7E6EE', 20);
         // canilla de agua (con gota dibujada: el color solo no alcanza)
         d.rr(ctx, c.x, c.y, c.w, c.h, 12);
@@ -185,26 +238,27 @@
       const l = this.lugares[0];
       if (l.item && l.item.estado !== 'listo') {
         ctx.fillStyle = '#7EC8F0';
-        ctx.fillRect(c.x + c.w / 2 - 5, c.y + c.h, 10, l.y + 30 - (c.y + c.h));
+        const y0 = spr ? this.pico.y : c.y + c.h, x0 = spr ? this.pico.x : c.x + c.w / 2;
+        ctx.fillRect(x0 - 4, y0, 8, Math.max(0, l.y + l.h / 2 + 10 - y0));
       }
       if (l.item) {
         const cx = l.x + l.w / 2, cy = l.y + l.h / 2 + 4;
         const llenando = l.item.estado !== 'listo';
         if (llenando && dia.reglas.perfectoActivo) {
           // franja dorada: la parte del vaso que se llena en los últimos 0,5 s
-          const alto = 84 * 0.78 * 0.92, y1 = cy + 84 * 0.39;
+          const T = this.tamVaso, alto = T * 0.78 * 0.92, y1 = cy + T * 0.39;
           const k0 = 1 - this.cfg.perfectoAntes / this.cfg.llenado;
           const en = this.enPerfecto(l, dia);
           ctx.save();
           ctx.fillStyle = en ? 'rgba(255,200,40,0.9)' : 'rgba(255,200,40,0.45)';
           if (en) { ctx.shadowColor = '#FFD84A'; ctx.shadowBlur = 18; }
-          ctx.fillRect(cx - 34, y1 - alto, 68, alto * (1 - k0));
+          ctx.fillRect(cx - T * 0.4, y1 - alto, T * 0.8, alto * (1 - k0));
           ctx.restore();
           if (en) d.estrellaIcono(ctx, cx + 36, cy - 36, 17);
         }
-        l.item.dibujar(ctx, 84);
+        l.item.dibujar(ctx, this.tamVaso);
       } else if (!l.item) { // lugar vacío
-        ctx.save(); ctx.globalAlpha = 0.25; d.vaso(ctx, l.x + l.w / 2, l.y + l.h / 2 + 4, 84, 0); ctx.restore();
+        ctx.save(); ctx.globalAlpha = 0.25; d.vaso(ctx, l.x + l.w / 2, l.y + l.h / 2 + 4, this.tamVaso, 0); ctx.restore();
       }
     }
   }
@@ -214,15 +268,25 @@
     constructor(rect, cfg) {
       this.nombre = 'calentador';
       this.rect = rect;
-      const tam = Math.min(66, (rect.w - 12) / cfg.lugares - 4);
-      this.lugares = lugaresEnFila(rect, cfg.lugares, tam, 64 + (66 - tam) / 2);
+      // 3 lugares en las bandejas del dibujo; con el Calentador grande, los demás van en un estante arriba
+      const m = this.marco = marco('calentador-encendido', rect);
+      const xs = [0.21, 0.5, 0.79], t = m.w * 0.25;
+      this.lugares = [];
+      for (let i = 0; i < cfg.lugares; i++) this.lugares.push(lugar(m, xs[i % 3], i < 3 ? 0.6 : 0.37, i < 3 ? t : t * 0.9));
+      this.estante = cfg.lugares > 3;
     }
     libre() { return this.lugares.find(l => !l.item) || null; }
     actualizar() {}
     dibujar(ctx) {
       const d = D(), r = this.rect;
-      if (d.imagenEn(ctx, 'calentador-encendido', r)) {
-        this.lugares.forEach(l => { if (l.item) l.item.dibujar(ctx, Math.min(64, l.w), false); });
+      const spr = HP.sprite('calentador-encendido'), m = this.marco;
+      if (spr) {
+        ctx.drawImage(spr, m.x, m.y, m.w, m.h);
+        if (this.estante) { // estante de metal entre los dos postes
+          d.rr(ctx, m.x + m.w * 0.1, m.y + m.h * 0.45, m.w * 0.8, m.h * 0.045, 4);
+          ctx.fillStyle = '#E4DED6'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+        }
+        this.lugares.forEach(l => { if (l.item) l.item.dibujar(ctx, l.w * 0.95, false); });
         return;
       }
       d.panel(ctx, r.x, r.y, r.w, r.h, '#F3D9B5', 20);
@@ -245,16 +309,18 @@
     constructor(rect) {
       this.nombre = 'heladera';
       this.rect = rect;
-      const w = (rect.w - 36) / 2;
+      const m = this.marco = marco('heladera', rect);
+      const puerta = (x0, x1) => ({ x: m.x + m.w * x0, y: m.y + m.h * 0.28, w: m.w * (x1 - x0), h: m.h * 0.56 });
       this.compartimentos = [
-        { tipo: 'medallon', destino: 'plancha', x: rect.x + 12, y: rect.y + 30, w, h: rect.h - 44 },
-        { tipo: 'papas', destino: 'freidora', x: rect.x + 24 + w, y: rect.y + 30, w, h: rect.h - 44 },
+        Object.assign({ tipo: 'medallon', destino: 'plancha' }, puerta(0.09, 0.47)),
+        Object.assign({ tipo: 'papas', destino: 'freidora' }, puerta(0.53, 0.91)),
       ];
     }
     actualizar() {}
     dibujar(ctx, dia) {
       const d = D(), r = this.rect;
-      const conSprite = d.imagenEn(ctx, 'heladera', r);
+      const spr = HP.sprite('heladera'), conSprite = !!spr;
+      if (spr) ctx.drawImage(spr, this.marco.x, this.marco.y, this.marco.w, this.marco.h);
       if (!conSprite) d.panel(ctx, r.x, r.y, r.w, r.h, '#E9F4F8', 20);
       this.compartimentos.forEach(c => {
         const activo = dia.estaciones[c.destino] && dia.estaciones[c.destino].activa !== false;
@@ -266,8 +332,9 @@
           ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
         }
         const m = HP.util.centro(c);
-        if (c.tipo === 'medallon') { d.medallon(ctx, m.x, m.y + 18, 70, 'crudo'); d.medallon(ctx, m.x, m.y - 2, 70, 'crudo'); }
-        else d.papas(ctx, m.x, m.y + 4, 74, 'crudo');
+        const t = c.w * 0.82;
+        if (c.tipo === 'medallon') { d.medallon(ctx, m.x, m.y + t * 0.2, t, 'crudo'); d.medallon(ctx, m.x, m.y - t * 0.06, t, 'crudo'); }
+        else d.papas(ctx, m.x, m.y + t * 0.04, t, 'crudo');
         ctx.restore();
       });
     }
@@ -281,7 +348,8 @@
       if (HP.sprite('tacho')) {
         // la tapa se levanta con un saltito al tirar algo
         ctx.save(); ctx.translate(0, -this.tapa * 6);
-        d.imagenEn(ctx, 'tacho', r);
+        const m = marco('tacho', r);
+        ctx.drawImage(HP.sprite('tacho'), m.x, m.y, m.w, m.h);
         ctx.restore();
         return;
       }

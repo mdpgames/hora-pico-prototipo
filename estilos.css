@@ -118,6 +118,7 @@ html, body {
 .boton.boton-dia.nuevo { animation: latido 1.2s ease-in-out infinite; }
 @keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 .dia-cerrado { opacity: 0.6; }
+.dia-estrellas { margin-top: 6px; } /* aire debajo del relieve del botón */
 
 .panel.previa, .panel.resultado { max-width: 900px; text-align: left; }
 .previa-fila { display: flex; gap: 24px; align-items: flex-start; margin-bottom: 18px; }
@@ -136,7 +137,7 @@ html, body {
 }
 
 /* ---- F5: Tienda ---- */
-.tienda { position: absolute; inset: 0; padding: 18px 28px; overflow-y: auto; }
+.tienda { position: absolute; inset: 0; padding: 14px 28px; overflow-y: auto; box-sizing: border-box; }
 .tienda .mapa-arriba { display: flex; align-items: center; gap: 24px; }
 .tienda h1 { margin: 0; font-size: 40px; }
 .mejoras { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; margin: 10px 0 16px; }

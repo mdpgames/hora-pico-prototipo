@@ -354,6 +354,13 @@
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#B07800'; ctx.stroke();
   };
 
+  // Cara como ícono (Resultado): disco de piel con contorno y los rasgos encima, para que se lea sobre el panel claro
+  D.caraIcono = function (ctx, cx, cy, r, tramo) {
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    relleno(ctx, '#FDD0A8', Math.max(2, r * 0.14));
+    D.cara(ctx, cx, cy + r * 0.08, r * 0.82, tramo);
+  };
+
   D.cabecita = function (ctx, cx, cy) {
     ctx.beginPath(); ctx.arc(cx, cy - 6, 13, 0, Math.PI * 2);
     relleno(ctx, '#FFD9B8', 3);

@@ -32,7 +32,7 @@
       puesto2: 'Ahora atendés dos Puestos. Cada cliente tiene su Bandeja.',
       corazones: 'Los corazones son la paciencia. Si se vacían, el cliente se va.',
       freidora: 'Tocá las papas en la Heladera. Cuando estén listas, tocalas otra vez.',
-      dosItems: 'Algunos clientes piden dos cosas. Entregá cuando la Bandeja brille.',
+      dosItems: 'Algunos clientes piden dos cosas. Completá la Bandeja y se entrega sola.',
       quemado: 'Si dejás algo mucho tiempo, se quema. Tocalo y va al Tacho.',
       calentador: 'Lo listo que nadie pidió va al Calentador. Ahí no se quema.',
       meta: 'Tenés {minutos} minutos. Llegá a la Meta y ganás estrellas.',

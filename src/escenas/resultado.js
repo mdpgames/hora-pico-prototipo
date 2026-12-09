@@ -14,7 +14,7 @@
       const capa = d.capa();
       const panel = d.el('div', 'panel resultado', null, capa);
       const fila = d.el('div', 'previa-fila', null, panel);
-      d.dibujo(170, 170, ctx => { if (!HP.dibujo.jefaArte(ctx, 0, 0, 170, r.estrellas === 3 ? 'festeja' : 'saluda', !r.paso ? 'seria' : r.estrellas === 3 ? 'feliz' : 'contenta')) HP.dibujo.jefa(ctx, 85, 52, 104, r.paso ? 'feliz' : 'neutro'); }, fila, 'jefa');
+      d.dibujo(170, 170, ctx => { if (!HP.dibujo.jefaEnMostrador(ctx, 170, r.estrellas === 3 ? 'festeja' : 'saluda', !r.paso ? 'seria' : r.estrellas === 3 ? 'feliz' : 'contenta')) HP.dibujo.jefa(ctx, 85, 52, 104, r.paso ? 'feliz' : 'neutro'); }, fila, 'jefa');
       const der = d.el('div', 'previa-texto', null, fila);
 
       // Título y línea según cómo salió (celebra con voz; si no llegó, seco y literal)
@@ -43,8 +43,8 @@
       // Datos: plata, clientes contentos y los que se fueron, mejor Racha (ícono + número)
       const datosFila = d.el('div', 'fila-datos', null, der);
       d.dato(datosFila, ctx => D().moneda(ctx, 22, 22, 18), r.plata);
-      d.dato(datosFila, ctx => HP.dibujo.cara(ctx, 22, 22, 18, 'feliz'), r.servidos);
-      d.dato(datosFila, ctx => HP.dibujo.cara(ctx, 22, 22, 18, 'enojado'), r.perdidos);
+      d.dato(datosFila, ctx => HP.dibujo.caraIcono(ctx, 22, 22, 17, 'feliz'), r.servidos);
+      d.dato(datosFila, ctx => HP.dibujo.caraIcono(ctx, 22, 22, 17, 'enojado'), r.perdidos);
       if (r.rachaActiva) d.dato(datosFila, ctx => D().llama(ctx, 22, 22, 18, 1), r.rachaMax);
 
       // Algo nuevo para ver

@@ -53,13 +53,13 @@
           }
           if (L.dias[n].meta) {
             const e = G.estrellas(l, n);
-            d.dibujo(60, 20, ctx => {
+            d.dibujo(72, 26, ctx => {
               for (let k = 0; k < 3; k++) {
                 ctx.fillStyle = k < e ? '#FFC93C' : '#FFFFFF';
-                D().estrella(ctx, 10 + k * 20, 10, 8); ctx.fill();
+                D().estrella(ctx, 12 + k * 24, 13, 10); ctx.fill();
                 ctx.lineWidth = 1.5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
               }
-            }, celda);
+            }, celda, 'dia-estrellas');
           }
         }
       }
