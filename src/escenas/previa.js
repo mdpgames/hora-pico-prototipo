@@ -10,9 +10,9 @@
       d.limpiar();
       HP.audio.tocar('panel');
       const capa = d.capa();
-      const panel = d.el('div', 'panel previa', null, capa);
+      const panel = d.panel(capa, 'previa', HP.t('previa.titulo', { numero: R.numero }), () => HP.cambiarEscena('mapa'));
       const fila = d.el('div', 'previa-fila', null, panel);
-      d.dibujo(180, 180, ctx => { if (!HP.dibujo.jefaEnMostrador(ctx, 180, 'senala', 'contenta')) HP.dibujo.jefa(ctx, 90, 50, 110, 'feliz'); }, fila, 'jefa');
+      d.dibujo(190, 190, ctx => { if (!HP.dibujo.jefaEnMostrador(ctx, 190, 'senala', 'contenta')) HP.dibujo.jefa(ctx, 90, 50, 110, 'feliz'); }, fila, 'jefa');
       const der = d.el('div', 'previa-texto', null, fila);
       if (R.novedad) d.dibujo(220, 130, ctx => HP.dibujo.novedad(ctx, R.novedad, 110, 65, 130), der, 'novedad');
 
@@ -31,10 +31,10 @@
       if (HP.guardado.datos.regaloPendiente) d.el('p', 'aviso', HP.t('regreso'), der);
 
       const bs = d.el('div', 'botones', null, panel);
-      d.boton(HP.t('boton.jugar'), () => HP.cambiarEscena('dia', datos), bs).classList.add('grande');
+      d.boton(HP.t('boton.jugar'), () => HP.cambiarEscena('dia', datos), bs).classList.add('grande', 'respira');
     },
     salir() { HP.dom.limpiar(); },
-    actualizar() {},
+    actualizar(dt) { HP.escenas.mapa.actualizar && HP.escenas.mapa.actualizar(dt); },
     dibujar(ctx) { HP.escenas.mapa.dibujar(ctx); },
   };
 

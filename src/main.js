@@ -32,12 +32,26 @@
   // ---- Escenas
   HP.escenas = HP.escenas || {};
   HP.escenaActual = null;
-  HP.cambiarEscena = function (nombre, datos) {
+  function cambiarYa(nombre, datos) {
+    document.body.classList.toggle('menos-mov', HP.menosMov());
     const prev = HP.escenaActual;
     if (prev && prev.salir) prev.salir();
     HP.escenaActual = HP.escenas[nombre];
     HP.nombreEscena = nombre;
     if (HP.escenaActual.entrar) HP.escenaActual.entrar(datos);
+  }
+  // Cambio de pantalla con cortina: tapa en 160 ms, cambia y destapa. Los paneles sobre el Día (Pausa, Resultado) no la usan.
+  HP.cambiarEscena = function (nombre, datos) {
+    const c = document.getElementById('cortina');
+    const sinCortina = !c || !HP.escenaActual || HP.menosMov() || (HP.escenas.dia && HP.escenas.dia.simulando) || nombre === 'resultado' || HP.cambiando;
+    if (sinCortina) return cambiarYa(nombre, datos);
+    HP.cambiando = true;
+    c.classList.add('tapa');
+    setTimeout(() => {
+      HP.cambiando = false;
+      cambiarYa(nombre, datos);
+      c.classList.remove('tapa');
+    }, 170);
   };
 
   // Pausa automática si la pestaña se oculta [07-R30].
@@ -78,13 +92,14 @@
   }
 
   // el canvas no espera a la tipografía: se pide al arrancar (se redibuja en cada cuadro)
-  if (document.fonts && document.fonts.load) document.fonts.load('800 36px Nunito').catch(() => {});
+  if (document.fonts && document.fonts.load) { document.fonts.load('800 36px Nunito').catch(() => {}); document.fonts.load('36px "Lilita One"').catch(() => {}); }
   // debug: ?debug&perfil=… arranca con ese progreso
   if (HP.DBG.perfilInicial) {
     HP.prueba.perfil(HP.DBG.perfilInicial, true);
     history.replaceState(null, '', location.pathname + '?debug'); // si recargás, no vuelve a borrar el progreso
   }
   HP.guardado.cargar();
+  HP.aplicarMarca();
   HP.entrada.iniciar(lienzo);
   HP.ajustar();
   if (HP.DBG.activo) setTimeout(HP.ajustar, 0); // el panel de debug se arma después

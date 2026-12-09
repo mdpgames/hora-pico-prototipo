@@ -11,7 +11,7 @@
     },
     boton: {
       jugar: 'JUGAR', seguir: 'SEGUIR', volver: 'VOLVER', repetir: 'REPETIR', mapa: 'MAPA',
-      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES',
+      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES', cerrar: 'Cerrar',
     },
     // Tienda: cada Mejora dice qué cambia el nivel que comprás (aprende: dato literal, con número).
     tienda: {
@@ -28,6 +28,7 @@
     },
     // Previa: una línea de la Jefa con lo nuevo del Día (aprende).
     previa: {
+      titulo: 'Día {numero}',
       plancha: 'Tocá el medallón en la Heladera. Cuando esté listo, tocalo otra vez.',
       puesto2: 'Ahora atendés dos Puestos. Cada cliente tiene su Bandeja.',
       corazones: 'Los corazones son la paciencia. Si se vacían, el cliente se va.',

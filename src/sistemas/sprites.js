@@ -5,7 +5,7 @@
   const img = {};
   (window.ARTE_LISTA || []).forEach(n => {
     const i = new Image();
-    i.src = 'arte/' + n + '.png?v=1796832749';
+    i.src = 'arte/' + n + '.png?v=1796839364';
     img[n] = i;
   });
 

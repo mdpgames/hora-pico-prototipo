@@ -1,4 +1,6 @@
-// Mapa: los 6 Locales. El Local 1 muestra sus 10 Días; los demás, candado y estrellas que piden.
+// Mapa: camino con un círculo por Día sobre la plaza ilustrada (como los mapas de niveles de los casuales [08 §2]).
+// Los Días jugados son dorados, el que sigue es más grande y respira; los cerrados van con candado (dibujo, no botón).
+// Abajo, los otros Locales como carteles: candado y estrellas que piden (informativo).
 (function (HP) {
   'use strict';
   HP.escenas = HP.escenas || {};
@@ -13,68 +15,149 @@
     else HP.cambiarEscena('dia', { local, dia: numero });
   };
 
+  // Fondo de los menús: la plaza del Local, desenfocada y con un velo cálido, más una viñeta [08-R14, R15].
+  // Se arma una vez por tamaño (offscreen) y queda en caché.
+  let cacheFondo = null;
+  HP.dibujo.fondoMenu = function (ctx, L) {
+    const f = HP.sprite('fondo-local1');
+    const clave = L.w + 'x' + L.h + (f ? 'f' : '');
+    if (!cacheFondo || cacheFondo.clave !== clave) {
+      const c = document.createElement('canvas'); c.width = L.w; c.height = L.h;
+      const g = c.getContext('2d');
+      if (f) {
+        const k = Math.max(L.w / f.naturalWidth, L.h / f.naturalHeight), w = f.naturalWidth * k, h = f.naturalHeight * k;
+        g.filter = 'blur(3px) saturate(0.85)';
+        g.drawImage(f, (L.w - w) / 2 - 8, (L.h - h) / 2 - 8, w + 16, h + 16);
+        g.filter = 'none';
+      } else { g.fillStyle = '#CFE8E0'; g.fillRect(0, 0, L.w, L.h); }
+      g.fillStyle = 'rgba(255, 236, 200, 0.18)'; g.fillRect(0, 0, L.w, L.h);
+      const v = g.createRadialGradient(L.w / 2, L.h * 0.45, Math.min(L.w, L.h) * 0.3, L.w / 2, L.h / 2, Math.max(L.w, L.h) * 0.75);
+      v.addColorStop(0, 'rgba(43,29,20,0)'); v.addColorStop(1, 'rgba(43,29,20,0.55)');
+      g.fillStyle = v; g.fillRect(0, 0, L.w, L.h);
+      cacheFondo = { clave, c };
+    }
+    ctx.drawImage(cacheFondo.c, 0, 0);
+  };
+
+  // Posiciones de los 10 Días: camino en zigzag (5 por fila en horizontal, 3 en vertical)
+  function nodos(L) {
+    const horizontal = L.w > L.h, cols = horizontal ? 5 : 3;
+    const x0 = L.w * (horizontal ? 0.12 : 0.17), x1 = L.w * (horizontal ? 0.88 : 0.83);
+    const y0 = horizontal ? 250 : 330, dy = horizontal ? 200 : 190;
+    const out = [];
+    for (let i = 0; i < HP.DIAS_POR_LOCAL; i++) {
+      const fila = Math.floor(i / cols), k = i % cols, col = fila % 2 ? cols - 1 - k : k;
+      out.push({ x: x0 + (x1 - x0) * col / (cols - 1), y: y0 + fila * dy + (col % 2 ? 26 : -10) });
+    }
+    return out;
+  }
+
   HP.escenas.mapa = {
     entrar() {
-      const d = HP.dom, G = HP.guardado;
+      const d = HP.dom, G = HP.guardado, L = HP.L();
       d.limpiar();
       HP.audio.tocar('panel');
+      this.t = 0;
       const cont = d.el('div', 'mapa');
-      // plata acumulada
-      const arriba = d.el('div', 'mapa-arriba', null, cont);
-      d.dato(arriba, ctx => D().moneda(ctx, 22, 22, 18), G.datos.plata);
-      if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba);
+      const arriba = d.el('div', 'arriba', null, cont);
+      d.plata(arriba, G.datos.plata, 44);
+      d.el('div', 'espacio', null, arriba);
+      if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba).classList.add('comprar');
 
-      const locales = d.el('div', 'locales', null, cont);
-      for (let l = 1; l <= HP.LOCALES; l++) {
-        const abierto = G.localAbierto(l);
-        const tarjeta = d.el('div', 'local' + (abierto ? '' : ' cerrado'), null, locales);
-        d.el('h2', null, l === 1 ? HP.t('mapa.local1') : HP.t('mapa.local', { numero: l }), tarjeta);
-        const L = HP.NIVELES[l];
-        if (!abierto || !L.dias) {
-          // candado + estrellas que pide (informativo, sin forma de botón)
-          const info = d.el('div', 'local-candado', null, tarjeta);
-          d.dibujo(60, 60, ctx => D().candado(ctx, 30, 30, 44), info);
-          if (!abierto) {
-            const falta = d.el('div', 'dato chico', null, info);
-            d.dibujo(30, 30, ctx => { ctx.fillStyle = '#FFC93C'; D().estrella(ctx, 15, 15, 12); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke(); }, falta);
-            d.el('b', null, String(G.estrellasParaAbrir(l)), falta);
-          }
-          continue;
-        }
-        const dias = d.el('div', 'dias', null, tarjeta);
-        for (let n = 1; n <= HP.DIAS_POR_LOCAL; n++) {
-          const celda = d.el('div', 'dia-celda', null, dias);
-          if (G.abierto(l, n)) {
-            const b = d.boton(String(n), () => HP.jugarDia(l, n), celda);
-            b.classList.add('boton-dia');
-            if (!G.jugado(l, n)) b.classList.add('nuevo');
-          } else {
-            d.dibujo(56, 56, ctx => D().candado(ctx, 28, 28, 34), celda, 'dia-cerrado');
-          }
-          if (L.dias[n].meta) {
-            const e = G.estrellas(l, n);
-            d.dibujo(72, 26, ctx => {
-              for (let k = 0; k < 3; k++) {
-                ctx.fillStyle = k < e ? '#FFC93C' : '#FFFFFF';
-                D().estrella(ctx, 12 + k * 24, 13, 10); ctx.fill();
-                ctx.lineWidth = 1.5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-              }
-            }, celda, 'dia-estrellas');
-          }
-        }
+      // Local 1: título en cinta y el camino de Días
+      const l = 1, NL = HP.NIVELES[l];
+      const cinta = d.el('div', 'cinta chica titulo-local', HP.t('mapa.local1'), cont);
+      Object.assign(cinta.style, { top: (L.w > L.h ? 96 : 110) + 'px', left: '50%', right: 'auto', width: 'auto', padding: '0 40px 4px', transform: 'translateX(-50%)' });
+      this.pos = nodos(L);
+      this.estado = [];
+      let siguiente = null;
+      for (let n = 1; n <= HP.DIAS_POR_LOCAL; n++) {
+        const p = this.pos[n - 1], abierto = G.abierto(l, n), jugado = G.jugado(l, n);
+        this.estado.push({ abierto, jugado, meta: !!NL.dias[n].meta, estrellas: G.estrellas(l, n) });
+        if (!abierto) continue;
+        const nodo = d.el('div', 'nodo', null, cont);
+        nodo.style.left = p.x + 'px'; nodo.style.top = p.y + 'px';
+        const b = d.boton(String(n), () => HP.jugarDia(l, n), nodo);
+        b.classList.add('boton-dia');
+        if (jugado) b.classList.add('jugado');
+        else if (!siguiente) { b.classList.add('nuevo'); siguiente = n; }
       }
+      this.siguiente = siguiente;
 
       // Regalo de regreso (se cuenta cuando pasa)
-      if (G.datos.regaloPendiente) d.el('p', 'aviso', HP.t('regreso'), cont);
+      if (G.datos.regaloPendiente) {
+        const a = d.el('p', 'aviso numero', HP.t('regreso'), cont);
+        Object.assign(a.style, { position: 'absolute', left: 0, right: 0, textAlign: 'center', top: (L.w > L.h ? 168 : 180) + 'px', fontSize: '26px' });
+      }
     },
     salir() { HP.dom.limpiar(); },
-    actualizar() {},
+    actualizar(dt) { this.t = (this.t || 0) + dt; },
     dibujar(ctx) {
-      const L = HP.L();
-      ctx.fillStyle = '#CFE8E0'; ctx.fillRect(0, 0, L.w, L.h);
-      // plaza: caminitos y árboles simples
-      ctx.fillStyle = '#B5D9A8';
-      for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc((i * 173) % L.w, (i * 97) % L.h, 60, 0, Math.PI * 2); ctx.fill(); }
+      const L = HP.L(), Dd = D();
+      Dd.fondoMenu(ctx, L);
+      const pos = this.pos || nodos(L), est = this.estado || [];
+
+      // camino: borde oscuro, cuerpo crema y línea punteada; dorado hasta el último Día jugado
+      const ruta = () => {
+        ctx.beginPath(); ctx.moveTo(pos[0].x, pos[0].y);
+        for (let i = 1; i < pos.length; i++) {
+          const a = pos[i - 1], b = pos[i];
+          if (Math.abs(a.y - b.y) > 60) { const sx = a.x > L.w / 2 ? 1 : -1, cx = a.x + sx * 110; ctx.bezierCurveTo(cx, a.y, cx, b.y, b.x, b.y); }
+          else ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 30, b.x, b.y);
+        }
+      };
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ruta(); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 46; ctx.translate(0, 6); ctx.stroke(); ctx.translate(0, -6);
+      ruta(); ctx.strokeStyle = HP.COLOR.contorno; ctx.lineWidth = 44; ctx.stroke();
+      ruta(); ctx.strokeStyle = '#F6E3C0'; ctx.lineWidth = 34; ctx.stroke();
+      ruta(); ctx.strokeStyle = '#D9B98A'; ctx.lineWidth = 5; ctx.setLineDash([14, 16]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+
+      // Días cerrados: disco gris con candado (dibujo, no botón)
+      pos.forEach((p, i) => {
+        const e = est[i];
+        if (e && !e.abierto) {
+          ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, Math.PI * 2);
+          ctx.fillStyle = '#CFC4B6'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+          Dd.candado(ctx, p.x, p.y + 2, 32);
+        }
+        // estrellas de los Días con Meta, en arco debajo del círculo
+        if (e && e.meta) {
+          for (let k = 0; k < 3; k++) {
+            const ang = (k - 1) * 0.42, r = 62, x = p.x + Math.sin(ang) * r, y = p.y + Math.cos(ang) * r - 4;
+            ctx.fillStyle = k < e.estrellas ? '#FFC93C' : '#6B5A4A';
+            Dd.estrella(ctx, x, y, k === 1 ? 15 : 13); ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+          }
+        }
+      });
+
+      // La Jefa espera al lado del Día que sigue
+      if (this.siguiente) {
+        const p = pos[this.siguiente - 1], s = 120, bob = HP.menosMov() ? 0 : Math.sin(this.t * 3) * 3;
+        ctx.save(); ctx.translate(p.x - s * 0.5 - 70, p.y - s * 0.78 + bob);
+        Dd.jefaArte && Dd.jefaArte(ctx, 0, 0, s, 'saluda', 'contenta');
+        ctx.restore();
+      }
+
+      // Los otros Locales: carteles con candado y estrellas que piden
+      const G = HP.guardado, n = HP.LOCALES - 1, horizontal = L.w > L.h;
+      const ancho = horizontal ? 200 : 126, alto = horizontal ? 92 : 96, gap = horizontal ? 24 : 10;
+      const total = n * ancho + (n - 1) * gap, x0 = (L.w - total) / 2, y = L.h - alto - (horizontal ? 18 : 40);
+      for (let i = 0; i < n; i++) {
+        const l = i + 2, x = x0 + i * (ancho + gap);
+        Dd.rr(ctx, x, y + 6, ancho, alto, 18); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+        Dd.rr(ctx, x, y, ancho, alto, 18);
+        const gr = ctx.createLinearGradient(0, y, 0, y + alto); gr.addColorStop(0, '#C99A62'); gr.addColorStop(1, '#A87A47');
+        ctx.fillStyle = gr; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+        Dd.texto(ctx, HP.t('mapa.local', { numero: l }), x + ancho / 2, y + 26, horizontal ? 26 : 22, { alinear: 'center' });
+        const abierto = G.localAbierto(l);
+        Dd.candado(ctx, x + ancho / 2 - (abierto ? 0 : 30), y + 64, 30);
+        if (!abierto) {
+          ctx.fillStyle = '#FFC93C'; Dd.estrella(ctx, x + ancho / 2 + 6, y + 64, 13); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+          Dd.texto(ctx, String(G.estrellasParaAbrir(l)), x + ancho / 2 + 24, y + 64, 26);
+        }
+      }
     },
   };
 })(window.HP);

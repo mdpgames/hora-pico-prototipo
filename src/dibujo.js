@@ -354,6 +354,29 @@
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#B07800'; ctx.stroke();
   };
 
+  // Texto display en el lienzo: sombra dura, contorno grueso por fuera y relleno claro [08-R18, R23]
+  D.FUENTE = '"Lilita One", Nunito, "Trebuchet MS", sans-serif';
+  D.texto = function (ctx, txt, x, y, tam, opciones) {
+    const o = opciones || {};
+    ctx.save();
+    ctx.font = tam + 'px ' + D.FUENTE;
+    ctx.textAlign = o.alinear || 'left'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    const g = tam * (o.grosor || 0.2);
+    ctx.fillStyle = C.contorno; ctx.strokeStyle = C.contorno; ctx.lineWidth = g * 2;
+    ctx.strokeText(txt, x, y + tam * 0.08); ctx.fillText(txt, x, y + tam * 0.08); // sombra
+    ctx.strokeText(txt, x, y);
+    if (o.degrade !== false) {
+      const gr = ctx.createLinearGradient(0, y - tam * 0.45, 0, y + tam * 0.45);
+      gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(1, o.color || '#FFF1C9');
+      ctx.fillStyle = gr;
+    } else ctx.fillStyle = o.color || '#fff';
+    ctx.fillText(txt, x, y);
+    const w = ctx.measureText(txt).width;
+    ctx.restore();
+    return w;
+  };
+
   // Cara como ícono (Resultado): disco de piel con contorno y los rasgos encima, para que se lea sobre el panel claro
   D.caraIcono = function (ctx, cx, cy, r, tramo) {
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);

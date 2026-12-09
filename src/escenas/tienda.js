@@ -26,15 +26,6 @@
     }
   }
 
-  // 3 puntitos de nivel (informativo: sin forma de botón)
-  function niveles(ctx, n, w, h) {
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.arc(w / 2 + (i - 1) * 26, h / 2, 9, 0, Math.PI * 2);
-      ctx.fillStyle = i < n ? HP.MARCA.color : '#FFFFFF'; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-    }
-  }
-
   HP.escenas.tienda = {
     entrar(datos) {
       this.datos = datos || {};
@@ -42,44 +33,55 @@
       HP.audio.tocar('panel');
     },
 
-    armar() {
-      const d = HP.dom, G = HP.guardado;
+    armar(comprada) {
+      const d = HP.dom, G = HP.guardado, L = HP.L();
       d.limpiar();
-      const cont = d.el('div', 'tienda');
-      const arriba = d.el('div', 'mapa-arriba', null, cont);
-      d.el('h1', null, HP.t('tienda.titulo'), arriba);
-      d.dato(arriba, ctx => D().moneda(ctx, 22, 22, 18), G.datos.plata);
+      const cont = d.el('div', 'tienda' + (comprada ? ' sin-anim' : ''));
+      const arriba = d.el('div', 'arriba', null, cont);
+      this.plataEl = d.plata(arriba, G.datos.plata, 44).querySelector('b');
+      const cinta = d.el('div', 'cinta chica', HP.t('tienda.titulo'), cont);
+      Object.assign(cinta.style, { top: '18px', left: '50%', right: 'auto', padding: '0 70px 4px', transform: 'translateX(-50%)' });
 
       const grilla = d.el('div', 'mejoras', null, cont);
-      HP.MEJORAS.forEach(k => {
+      HP.MEJORAS.forEach((k, i) => {
         const n = HP.nivelMejora(k), precio = HP.precioMejora(k);
-        const tarjeta = d.el('div', 'mejora', null, grilla);
+        const tarjeta = d.el('div', 'mejora' + (precio == null ? ' maximo' : ''), null, grilla);
+        tarjeta.style.animationDelay = (i * 50) + 'ms';
         const fila = d.el('div', 'mejora-fila', null, tarjeta);
-        d.dibujo(110, 96, (ctx, w, h) => icono(ctx, k, w, h), fila);
+        const ic = d.el('div', 'mejora-icono', null, fila);
+        d.dibujo(70, 64, (ctx, w, h) => icono(ctx, k, w, h), ic);
         const txt = d.el('div', 'mejora-texto', null, fila);
         d.el('h2', null, HP.t('mejora.' + k + '.nombre'), txt);
-        d.dibujo(100, 26, (ctx, w, h) => niveles(ctx, n, w, h), txt);
+        const nv = d.el('div', 'niveles', null, txt);
+        for (let j = 0; j < 3; j++) d.el('div', 'nivel' + (j < n ? ' lleno' : ''), null, nv);
+        if (k === comprada) {
+          tarjeta.classList.add('recien');
+          const ult = nv.children[n - 1];
+          if (ult) ult.classList.add('recien');
+        }
         if (precio == null) return; // nivel 3: no hay más para comprar
         d.el('p', null, HP.t('mejora.' + k + '.' + (n + 1)), tarjeta);
         const compra = d.el('div', 'mejora-compra', null, tarjeta);
-        const p = d.el('div', 'dato chico', null, compra);
-        d.dibujo(30, 30, ctx => D().moneda(ctx, 15, 15, 12), p);
-        d.el('b', null, String(precio), p);
+        const alcanza = G.datos.plata >= precio;
+        const p = d.plata(compra, precio, 34, 'precio');
+        if (!alcanza) p.querySelector('b').classList.add('falta');
         const b = d.boton(HP.t('boton.comprar'), () => {
           if (!HP.comprarMejora(k)) return;
           HP.audio.tocar('completa');
-          this.armar();
+          this.armar(k);
+          if (this.plataEl && this.plataEl.animate && !HP.menosMov()) this.plataEl.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
         }, compra);
-        if (G.datos.plata < precio) b.disabled = true;
+        b.classList.add('comprar');
+        if (!alcanza) b.disabled = true;
       });
 
       const bs = d.el('div', 'botones', null, cont);
-      if (this.datos.siguiente) d.boton(HP.t('boton.seguir'), () => HP.jugarDia(this.datos.siguiente.local, this.datos.siguiente.dia), bs);
+      if (this.datos.siguiente) d.boton(HP.t('boton.seguir'), () => HP.jugarDia(this.datos.siguiente.local, this.datos.siguiente.dia), bs).classList.add('respira');
       d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, !!this.datos.siguiente);
     },
 
     salir() { HP.dom.limpiar(); },
     actualizar() {},
-    dibujar(ctx) { HP.escenas.mapa.dibujar(ctx); },
+    dibujar(ctx) { HP.dibujo.fondoMenu(ctx, HP.L()); },
   };
 })(window.HP);

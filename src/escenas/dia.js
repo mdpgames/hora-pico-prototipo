@@ -394,6 +394,12 @@
       HP.audio.tocar('servir', { tono: R.rachaActiva ? Math.pow(1.06, Math.min(Math.max(0, this.racha - 1), 12)) : 1 });
       HP.audio.tocar('feliz');
       const cx = puesto.cx, cy = b.rect.y + b.rect.h / 2;
+      // estallido de entrega: anillo dorado y chispas desde la Bandeja
+      if (!this.simulando) {
+        HP.particulas.anillo(cx, cy, '#FFD84A', 70);
+        for (let k = 0; k < 8; k++) HP.particulas.chispa(cx + (Math.random() - 0.5) * 60, cy);
+        for (let k = 0; k < 3; k++) HP.particulas.estrellita(cx, cy - 40);
+      }
       if (todoPerfecto) {
         HP.audio.tocar('perfecto');
         HP.particulas.confeti(cx, cy - 20, 14);
@@ -628,10 +634,10 @@
       if (si) {
         this.cerrarRecordatorio();
         this.capaPausa = d.capa();
-        const panel = d.el('div', 'panel', null, this.capaPausa);
-        d.el('h1', null, HP.t('pausa.titulo'), panel);
+        const panel = d.panel(this.capaPausa, 'pausa', HP.t('pausa.titulo'));
+        panel.style.paddingTop = '70px';
         const bs = d.el('div', 'botones', null, panel);
-        d.boton(HP.t('boton.volver'), () => this.pausar(false), bs);
+        d.boton(HP.t('boton.volver'), () => this.pausar(false), bs).classList.add('respira');
         d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', this.datosEntrada), bs, true);
         if (this.reglas.local) d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
       } else if (this.capaPausa) { this.capaPausa.remove(); this.capaPausa = null; }
@@ -753,10 +759,7 @@
         ctx.save();
         ctx.globalAlpha = Math.min(1, t.vida / 0.3);
         ctx.translate(t.x, t.y); ctx.scale(t.esc || 1, t.esc || 1);
-        ctx.font = '800 34px Nunito, "Trebuchet MS", sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = HP.COLOR.contorno; ctx.strokeText(t.texto, 0, 0);
-        ctx.fillStyle = t.color || '#FFD84A'; ctx.fillText(t.texto, 0, 0);
+        HP.dibujo.texto(ctx, t.texto, 0, 0, 42, { alinear: 'center', color: t.color || '#FFD84A' });
         ctx.restore();
       });
 
@@ -782,14 +785,17 @@
     dibujarHud(ctx) {
       const D = HP.dibujo, L = HP.L(), H = L.hud, W = L.w, R = this.reglas;
       const y = H.fila;
-      ctx.fillStyle = 'rgba(255,253,247,0.92)';
-      ctx.fillRect(0, 0, W, H.alto);
+      // franja del HUD: crema con borde oscuro y sombra sobre la escena
+      const gb = ctx.createLinearGradient(0, 0, 0, H.alto);
+      gb.addColorStop(0, '#FFF6E2'); gb.addColorStop(1, '#F2D9AE');
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, H.alto, W, 6);
+      ctx.fillStyle = gb; ctx.fillRect(0, 0, W, H.alto);
+      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(0, H.alto - 4, W, 4);
       ctx.textBaseline = 'middle';
       // plata: moneda dibujada + número (ícono + número, sin rótulo)
       D.moneda(ctx, H.plata, y, 20);
-      ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
-      ctx.save(); ctx.translate(H.plata + 30, y + 2); ctx.scale(this.hudPlata.pop, this.hudPlata.pop);
-      ctx.fillText(String(Math.floor(this.plataVista)), 0, 0);
+      ctx.save(); ctx.translate(H.plata + 28, y); ctx.scale(this.hudPlata.pop, this.hudPlata.pop);
+      D.texto(ctx, String(Math.floor(this.plataVista)), 0, 0, 38);
       ctx.restore();
 
       if (R.rachaActiva && this.hudRacha.alfa > 0.01 && (this.racha > 0 || this.hudRacha.alfa < 1)) {
@@ -797,8 +803,7 @@
         ctx.globalAlpha = this.hudRacha.alfa;
         ctx.translate(H.racha, y); ctx.scale(this.hudRacha.pop, this.hudRacha.pop);
         D.llama(ctx, 0, 0, 22, Math.min(this.racha, 5) / 5);
-        ctx.fillStyle = HP.COLOR.contorno; ctx.font = '800 32px Nunito, "Trebuchet MS", sans-serif';
-        ctx.textAlign = 'left'; ctx.fillText(String(this.racha), 22, 2);
+        D.texto(ctx, String(this.racha), 22, 0, 34, { color: '#FFD08A' });
         ctx.restore();
       }
 
@@ -806,8 +811,7 @@
       if (!R.reloj) {
         const cx = H.faltan;
         D.cabecita(ctx, cx, y);
-        ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
-        ctx.fillText(String(this.clientesQueFaltan()), cx + 28, y + 2);
+        D.texto(ctx, String(this.clientesQueFaltan()), cx + 28, y, 38);
       }
 
       // Meta: barra de plata con 3 marcas; brilla al pasar cada una
@@ -823,8 +827,7 @@
           ctx.closePath(); ctx.fillStyle = resto < 20 ? '#FF8A3D' : '#7EC8F0'; ctx.fill();
         }
         ctx.beginPath(); ctx.arc(rx, y, 22, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-        ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
-        ctx.fillText(this.cerrado ? '0:00' : U.formatoReloj(resto), rx + 32, y + 2);
+        D.texto(ctx, this.cerrado ? '0:00' : U.formatoReloj(resto), rx + 32, y, 38, resto < 20 && !this.cerrado ? { color: '#FFB27A' } : undefined);
       }
     },
 
@@ -832,26 +835,30 @@
       const D = HP.dibujo, m = H.meta, y = m.y || H.fila;
       const tope = this.meta.marcas[2] * 1.12;
       const k = Math.min(1, this.plataVista / tope);
-      const alto = 22;
+      const alto = 26;
       ctx.save();
       if (this.hudMeta.brillo > 0) { ctx.shadowColor = '#FFD84A'; ctx.shadowBlur = 24 * this.hudMeta.brillo; }
       D.rr(ctx, m.x, y - alto / 2, m.w, alto, alto / 2);
-      ctx.fillStyle = '#EFE3CF'; ctx.fill();
+      ctx.fillStyle = '#6B5240'; ctx.fill(); // canal hundido
       ctx.restore();
       if (k > 0) {
-        D.rr(ctx, m.x, y - alto / 2, Math.max(alto, m.w * k), alto, alto / 2);
-        ctx.fillStyle = this.estrellas() >= 1 ? '#FFC93C' : '#7BB662'; ctx.fill();
+        const oro = this.estrellas() >= 1, g = ctx.createLinearGradient(0, y - alto / 2, 0, y + alto / 2);
+        g.addColorStop(0, oro ? '#FFE88A' : '#A6E07E'); g.addColorStop(0.6, oro ? '#FFC93C' : '#6DBE45'); g.addColorStop(1, oro ? '#E8A21E' : '#4E9A30');
+        D.rr(ctx, m.x + 3, y - alto / 2 + 3, Math.max(alto - 6, (m.w - 6) * k), alto - 6, (alto - 6) / 2);
+        ctx.fillStyle = g; ctx.fill();
+        D.rr(ctx, m.x + 10, y - alto / 2 + 6, Math.max(0, (m.w - 6) * k - 18), 5, 2.5);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill(); // brillo
       }
       D.rr(ctx, m.x, y - alto / 2, m.w, alto, alto / 2);
-      ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
       // marcas con su estrella (llena si se pasó)
       this.meta.marcas.forEach((v, i) => {
         const x = m.x + m.w * (v / tope);
         ctx.strokeStyle = HP.COLOR.contorno; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(x, y - alto / 2); ctx.lineTo(x, y + alto / 2); ctx.stroke();
-        ctx.fillStyle = this.plata >= v ? '#FFC93C' : '#FFFFFF';
-        D.estrella(ctx, x, y - alto / 2 - 2, 13); ctx.fill();
-        ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = this.plata >= v ? '#FFC93C' : '#8C7A6A';
+        D.estrella(ctx, x, y - alto / 2 - 2, 15); ctx.fill();
+        ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.stroke();
       });
     },
 

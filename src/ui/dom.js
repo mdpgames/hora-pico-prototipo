@@ -29,6 +29,26 @@
 
     capa() { return HP.dom.el('div', 'capa'); },
 
+    // Panel con marco, cinta de título y, si hay cerrar, el botón redondo en la esquina [08-R12]
+    panel(capa, clase, titulo, cerrar) {
+      const p = HP.dom.el('div', 'panel' + (clase ? ' ' + clase : ''), null, capa);
+      if (titulo) HP.dom.el('div', 'cinta', titulo, p);
+      if (cerrar) {
+        const x = HP.dom.boton('×', cerrar, p);
+        x.classList.add('boton-cerrar'); x.setAttribute('aria-label', HP.t('boton.cerrar'));
+      }
+      return p;
+    },
+
+    // Número con la moneda (informativo: sin forma de botón)
+    plata(padre, valor, tam, clase) {
+      const e = HP.dom.el('div', clase || 'plata', null, padre);
+      HP.dom.dibujo(tam || 40, tam || 40, ctx => HP.dibujo.moneda(ctx, (tam || 40) / 2, (tam || 40) / 2, (tam || 40) * 0.44), e);
+      HP.dom.el('b', 'numero', String(valor), e);
+      return e;
+    },
+
+
     // Dibujo hecho con las funciones de HP.dibujo dentro de un <canvas> chico (íconos, Jefa, novedades).
     dibujo(w, h, fn, padre, clase) {
       const c = document.createElement('canvas');
@@ -70,5 +90,25 @@
       });
       return fila;
     },
+  };
+
+  // ---- Color de la marca → escala de 4 tonos [08-R37]. Los colores de función no cambian [08-R38].
+  function aHsl(hex) {
+    const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    let h = 0, s = 0;
+    if (max !== min) {
+      const d = max - min; s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  const hsl = (h, s, l) => 'hsl(' + h.toFixed(0) + ' ' + s.toFixed(0) + '% ' + Math.max(0, Math.min(100, l)).toFixed(0) + '%)';
+  HP.aplicarMarca = function () {
+    const [h, s, l] = aHsl(HP.MARCA.color), st = document.documentElement.style;
+    st.setProperty('--accion', HP.MARCA.color);
+    st.setProperty('--accion-claro', hsl(h, s, l + 15));
+    st.setProperty('--accion-oscuro', hsl(h, s, l * 0.7));
+    st.setProperty('--accion-sombra', hsl(h, s, l * 0.55));
   };
 })(window.HP);

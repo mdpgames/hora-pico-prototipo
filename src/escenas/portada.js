@@ -1,4 +1,5 @@
-// Portada: título, "Un juego de [Marca]" y JUGAR. Primera vez → Día 1 directo, sin menús [07-R29].
+// Portada: la plaza del Local, el logo con rayos suaves detrás, la Jefa saludando detrás del mostrador
+// con la comida, y JUGAR grande que respira [08 §2]. Primera vez → Día 1 directo, sin menús [07-R29].
 (function (HP) {
   'use strict';
   HP.escenas = HP.escenas || {};
@@ -8,31 +9,66 @@
       const d = HP.dom;
       d.limpiar();
       const capa = d.el('div', 'portada');
-      d.el('h1', 'titulo-juego', HP.t('portada.titulo'), capa);
-      d.el('p', 'marca', HP.t('portada.marca', { marca: HP.MARCA.nombre }), capa);
       d.boton(HP.t('boton.jugar'), () => {
         if (HP.guardado.datos.primeraVez) HP.cambiarEscena('dia', { local: 1, dia: 1 });
         else HP.cambiarEscena('mapa');
-      }, capa).classList.add('grande');
+      }, capa).classList.add('grande', 'respira');
+      d.el('p', 'marca-de', HP.t('portada.marca', { marca: HP.MARCA.nombre }), capa);
       this.t = 0;
     },
     salir() { HP.dom.limpiar(); },
     actualizar(dt) { this.t += dt; },
     dibujar(ctx) {
-      const L = HP.L();
-      // fondo: toldo del local con rayas que se mecen
-      ctx.fillStyle = '#FCEBD2'; ctx.fillRect(0, 0, L.w, L.h);
-      const n = Math.ceil(L.w / 80);
-      for (let i = 0; i < n; i++) {
-        ctx.fillStyle = i % 2 ? '#FFF6E5' : HP.MARCA.color;
-        const caida = 60 + Math.sin(this.t * 1.5 + i * 0.6) * (HP.menosMov() ? 0 : 4);
-        ctx.beginPath(); ctx.moveTo(i * 80, 0); ctx.lineTo(i * 80 + 80, 0); ctx.lineTo(i * 80 + 80, caida); ctx.arc(i * 80 + 40, caida, 40, 0, Math.PI); ctx.closePath(); ctx.fill();
+      const L = HP.L(), D = HP.dibujo, quieto = HP.menosMov(), t = quieto ? 0 : this.t;
+      const horizontal = L.w > L.h;
+      // fondo: la plaza entera, con viñeta
+      const f = HP.sprite('fondo-local1');
+      if (f) {
+        const k = Math.max(L.w / f.naturalWidth, L.h / f.naturalHeight), w = f.naturalWidth * k, h = f.naturalHeight * k;
+        ctx.drawImage(f, (L.w - w) / 2, (L.h - h) / 2, w, h);
+      } else { ctx.fillStyle = '#FCEBD2'; ctx.fillRect(0, 0, L.w, L.h); }
+      const v = ctx.createRadialGradient(L.w / 2, L.h * 0.35, Math.min(L.w, L.h) * 0.25, L.w / 2, L.h / 2, Math.max(L.w, L.h) * 0.8);
+      v.addColorStop(0, 'rgba(43,29,20,0)'); v.addColorStop(1, 'rgba(43,29,20,0.5)');
+      ctx.fillStyle = v; ctx.fillRect(0, 0, L.w, L.h);
+
+      // rayos suaves y lentos detrás del logo (quietos con Menos movimiento) [08-R17]
+      const lx = L.w / 2, ly = horizontal ? 190 : 300, rr = horizontal ? 330 : 380;
+      ctx.save(); ctx.translate(lx, ly); ctx.rotate(t * 0.5);
+      const gr = ctx.createRadialGradient(0, 0, 40, 0, 0, rr);
+      gr.addColorStop(0, 'rgba(255,236,150,0.55)'); gr.addColorStop(1, 'rgba(255,236,150,0)');
+      ctx.fillStyle = gr;
+      for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rr, i * Math.PI / 6, i * Math.PI / 6 + 0.26); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+
+      // mostrador con la comida y la Jefa detrás
+      const mo = HP.sprite('mostrador'), yMo = horizontal ? L.h - 190 : L.h - 330;
+      const js = horizontal ? 230 : 250, jx = horizontal ? L.w - js - 70 : L.w - js - 20;
+      if (D.jefaArte) { ctx.save(); ctx.translate(jx, yMo - js * 0.8 + Math.sin(t * 2.2) * 3); D.jefaArte(ctx, 0, 0, js, 'saluda', 'contenta'); ctx.restore(); }
+      if (mo) {
+        const k = (L.w + 40) / mo.naturalWidth, h = mo.naturalHeight * k;
+        ctx.drawImage(mo, -20, yMo, L.w + 40, h);
       }
-      ctx.fillStyle = '#C68E5A'; ctx.fillRect(0, L.h - 140, L.w, 140);
-      const D = HP.dibujo, y = L.h - 150;
-      D.hamburguesa(ctx, L.w * 0.25, y, 110, true);
-      D.papas(ctx, L.w * 0.5, y - 10, 110, 'listo');
-      D.vaso(ctx, L.w * 0.75, y - 10, 110, 1, 'agua');
+      const yc = yMo + 8, tam = horizontal ? 120 : 130;
+      const comida = [[0.2, 'hamburguesa'], [0.36, 'papas'], [0.52, 'vaso']];
+      comida.forEach(([fx, que], i) => {
+        const x = L.w * fx, y = yc - tam * 0.42 + Math.sin(t * 3 + i * 1.3) * 5;
+        if (que === 'hamburguesa') D.hamburguesa(ctx, x, y, tam, true);
+        else if (que === 'papas') D.papas(ctx, x, y - 6, tam, 'listo');
+        else D.vaso(ctx, x, y - 6, tam, 1, 'agua');
+      });
+
+      // logo (Codex) o, si no está, el título dibujado con la fuente display
+      const logo = HP.sprite('logo');
+      const s = 1 + (quieto ? 0 : Math.sin(t * 2) * 0.015);
+      ctx.save(); ctx.translate(lx, ly); ctx.scale(s, s);
+      if (logo) {
+        const w = horizontal ? 600 : 620, h = w * logo.naturalHeight / logo.naturalWidth;
+        ctx.drawImage(logo, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.rotate(-0.05);
+        D.texto(ctx, HP.t('portada.titulo'), 0, 0, horizontal ? 130 : 120, { alinear: 'center', color: '#FFC93C', grosor: 0.16 });
+      }
+      ctx.restore();
     },
   };
 })(window.HP);
