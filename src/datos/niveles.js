@@ -38,12 +38,12 @@
           menu: ['agua', 'hamburguesa', 'papas'], itemsPorPedido: [1, 2], estaciones: ['bebidas', 'plancha', 'freidora', 'tacho'], llegada: 8 }),
         dia({ novedad: 'calentador', puestos: 2, clientes: 7, reloj: null, paciencia_s: 55, fin: 'pasar', seQuema: true,
           menu: ['agua', 'hamburguesa', 'papas'], itemsPorPedido: [1, 2], estaciones: ['bebidas', 'plancha', 'freidora', 'tacho', 'calentador'], llegada: 8 }),
-        dia({ novedad: 'meta', puestos: 2, reloj: 120, paciencia_s: 55, fin: 'reloj', seQuema: true, meta: true,
+        dia({ novedad: 'meta', puestos: 2, reloj: 120, paciencia_s: 50, fin: 'reloj', seQuema: true, meta: true,
           menu: ['agua', 'hamburguesa', 'papas'], itemsPorPedido: [1, 2], estaciones: ['bebidas', 'plancha', 'freidora', 'tacho', 'calentador'],
-          llegada: [[0.25, 14], [0.75, 11], [1.0, 9]], primero: 1 }), // ~10 clientes (calibrado F3)
-        dia({ novedad: 'fiesta', puestos: 2, reloj: 135, paciencia_s: 50, fin: 'reloj', seQuema: true, meta: true, fiesta: true,
+          llegada: [[0.25, 11], [0.75, 8], [1.0, 6.5]], primero: 1 }), // ~14 clientes (recalibrado 09/12 con la entrega sola)
+        dia({ novedad: 'fiesta', puestos: 2, reloj: 135, paciencia_s: 45, fin: 'reloj', seQuema: true, meta: true, fiesta: true,
           menu: ['agua', 'hamburguesa', 'papas'], itemsPorPedido: [1, 2], estaciones: ['bebidas', 'plancha', 'freidora', 'tacho', 'calentador'],
-          llegada: [[0.25, 12], [0.75, 10], [1.0, 8]], primero: 1 }), // ~13 clientes (calibrado F3)
+          llegada: [[0.25, 9], [0.75, 7], [1.0, 5.5]], primero: 1 }), // ~18 clientes (recalibrado 09/12 con la entrega sola)
       ],
     },
     // Locales 2–6: esbozo en DISENO §10.5; se detallan antes de programarlos (F6).
