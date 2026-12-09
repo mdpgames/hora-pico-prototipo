@@ -11,6 +11,20 @@
     },
     boton: {
       jugar: 'JUGAR', seguir: 'SEGUIR', volver: 'VOLVER', repetir: 'REPETIR', mapa: 'MAPA',
+      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES',
+    },
+    // Tienda: cada Mejora dice qué cambia el nivel que comprás (aprende: dato literal, con número).
+    tienda: {
+      titulo: 'Tienda',
+      abierta: 'Se abrió la Tienda: comprá Mejoras para tu cocina.',
+    },
+    mejora: {
+      plancha: { nombre: 'Plancha grande', 1: 'La Plancha cocina 3 medallones a la vez.', 2: 'La Plancha cocina 4 medallones a la vez.', 3: 'Los medallones se cocinan 20 % más rápido.' },
+      freidora: { nombre: 'Freidora doble', 1: 'La Freidora cocina 2 papas a la vez.', 2: 'Las papas se cocinan 15 % más rápido.', 3: 'La franja Perfecto de las papas dura 0,6 segundos más.' },
+      calentador: { nombre: 'Calentador grande', 1: 'El Calentador tiene 4 lugares.', 2: 'El Calentador tiene 5 lugares.', 3: 'El Calentador tiene 6 lugares.' },
+      timbre: { nombre: 'Timbre de la Fila', 1: 'En la Fila, la paciencia baja 20 % más lento.', 2: 'En la Fila, la paciencia baja 40 % más lento.', 3: 'En la Fila, la paciencia baja 60 % más lento.' },
+      parlante: { nombre: 'Parlante del local', 1: 'Todos los clientes tienen 10 % más paciencia.', 2: 'Todos los clientes tienen 20 % más paciencia.', 3: 'Todos los clientes tienen 30 % más paciencia.' },
+      maquina: { nombre: 'Máquina rápida', 1: 'La Máquina de bebidas llena un vaso en 1,6 segundos.', 2: 'La Máquina de bebidas llena un vaso en 1,3 segundos.', 3: 'La Máquina de bebidas llena un vaso en 1 segundo.' },
     },
     // Previa: una línea de la Jefa con lo nuevo del Día (aprende).
     previa: {

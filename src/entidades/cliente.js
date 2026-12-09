@@ -76,7 +76,7 @@
       }
 
       if ((this.estado === 'fila' || this.estado === 'puesto') && !dia.pacienciaCongelada(this)) {
-        const factor = this.estado === 'fila' ? HP.CFG.paciencia.factorFila : 1;
+        const factor = this.estado === 'fila' ? (dia.factorFila != null ? dia.factorFila : HP.CFG.paciencia.factorFila) : 1;
         this.paciencia -= (dt / this.pacienciaTotal) * factor;
         if (this.paciencia <= 0) {
           this.paciencia = 0;

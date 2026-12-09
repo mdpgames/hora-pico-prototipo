@@ -51,6 +51,7 @@
       if (r.premio) d.el('p', 'aviso', HP.t('resultado.premio', { cantidad: r.premio }), der);
       if (r.sueldo) d.el('p', 'aviso', HP.t('resultado.sueldo', { cantidad: r.sueldo }), der);
       if (r.localNuevo) d.el('p', 'aviso', HP.t('resultado.localAbierto', { numero: r.localNuevo }), der);
+      if (r.sueldo && r.local === 1) d.el('p', 'aviso', HP.t('tienda.abierta'), der); // la Tienda se abre con el primer Sueldo
 
       // Mañana: dibujo de la próxima novedad
       const sig = r.paso && !r.prueba ? HP.guardado.siguiente(r.local, r.numero) : null;
@@ -67,9 +68,11 @@
       } else if (r.paso) {
         if (sig) d.boton(HP.t('boton.seguir'), () => HP.jugarDia(sig.local, sig.dia), bs);
         d.boton(HP.t('boton.repetir'), () => HP.jugarDia(r.local, r.numero), bs, !!sig);
+        if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda', { siguiente: sig }), bs, !!sig);
         d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
       } else {
         d.boton(HP.t('boton.repetir'), () => HP.jugarDia(r.local, r.numero), bs);
+        if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), bs, true);
         d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
       }
       HP.audio.tocar(r.paso ? 'completa' : 'panel');

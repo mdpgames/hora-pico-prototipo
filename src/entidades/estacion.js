@@ -18,7 +18,9 @@
       this.rect = rect;
       this.cfg = cfg;
       this.tipoItem = tipoItem;
-      this.lugares = lugaresEnFila(rect, cantidad, cantidad > 1 ? 104 : 120, 36);
+      // con Mejoras entran más lugares: se achican para que quepan
+      const tam = Math.min(cantidad > 1 ? 104 : 120, (rect.w - 12) / cantidad - 6);
+      this.lugares = lugaresEnFila(rect, cantidad, tam, 36 + (104 - Math.min(104, tam)) / 2);
     }
     libre() { return this.lugares.find(l => !l.item) || null; }
 
@@ -114,7 +116,7 @@
           d.anillo(ctx, c.x, c.y, l.w * 0.5, resto, 'perfecto');
           ctx.restore();
         } else d.anillo(ctx, c.x, c.y, l.w * 0.5, prog, f, titila);
-        l.item.dibujar(ctx, this.nombre === "plancha" ? 84 : 76);
+        l.item.dibujar(ctx, Math.min(this.nombre === 'plancha' ? 84 : 76, l.w * 0.85));
         const ix = c.x + l.w * 0.4, iy = c.y - l.w * 0.38;
         if (perfecto) d.estrellaIcono(ctx, ix, iy, 17);
         else if (f === 'listo' || (f === 'aviso' && titila)) d.tilde(ctx, ix, iy, 15);
@@ -212,14 +214,15 @@
     constructor(rect, cfg) {
       this.nombre = 'calentador';
       this.rect = rect;
-      this.lugares = lugaresEnFila(rect, cfg.lugares, 66, 64);
+      const tam = Math.min(66, (rect.w - 12) / cfg.lugares - 4);
+      this.lugares = lugaresEnFila(rect, cfg.lugares, tam, 64 + (66 - tam) / 2);
     }
     libre() { return this.lugares.find(l => !l.item) || null; }
     actualizar() {}
     dibujar(ctx) {
       const d = D(), r = this.rect;
       if (d.imagenEn(ctx, 'calentador-encendido', r)) {
-        this.lugares.forEach(l => { if (l.item) l.item.dibujar(ctx, 64, false); });
+        this.lugares.forEach(l => { if (l.item) l.item.dibujar(ctx, Math.min(64, l.w), false); });
         return;
       }
       d.panel(ctx, r.x, r.y, r.w, r.h, '#F3D9B5', 20);
@@ -232,7 +235,7 @@
       this.lugares.forEach(l => {
         d.rr(ctx, l.x, l.y + l.h * 0.55, l.w, l.h * 0.35, 10);
         ctx.fillStyle = '#E6E0D6'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-        if (l.item) l.item.dibujar(ctx, 64, false);
+        if (l.item) l.item.dibujar(ctx, Math.min(64, l.w), false);
       });
     }
   }

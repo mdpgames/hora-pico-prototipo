@@ -30,7 +30,10 @@
       // Ayuda dinámica: 2 derrotas seguidas → más paciencia y menos clientes (y se avisa en la Previa)
       const derrotas = R.local ? HP.guardado.derrotas(R.local, R.numero) : 0;
       this.ayudado = !this.simulando && derrotas >= CFG.ayuda.derrotasParaAyudar;
-      this.factorPaciencia = 1 + (this.ayudado ? Math.min(CFG.ayuda.pacienciaExtra, CFG.ayuda.topePacienciaTotal) : 0);
+      // Mejoras compradas (el jugador simulado puede usar otros niveles)
+      const M = this.mejoras = HP.efectosMejoras(this.nivelesSim || (datos.prueba ? {} : HP.guardado.datos.mejoras));
+      this.factorFila = M.factorFila;
+      this.factorPaciencia = 1 + Math.min((this.ayudado ? CFG.ayuda.pacienciaExtra : 0) + M.pacienciaExtra, CFG.ayuda.topePacienciaTotal);
       this.factorClientes = this.ayudado ? 1 - CFG.ayuda.menosClientes : 1;
       this.regalo = !this.simulando && HP.guardado.datos.regaloPendiente;
 
@@ -64,7 +67,7 @@
       this.clientes = [];
 
       // Estaciones: solo las del Día (lo que no está, no se dibuja)
-      const C = CFG.estaciones;
+      const C = M.estaciones;
       this.estaciones = {
         heladera: new E.Heladera(L.heladera),
         plancha: new E.Coccion('plancha', L.plancha, C.plancha, C.plancha.lugares, 'medallon'),

@@ -14,6 +14,10 @@
     primeraVez: true,
     ultimaPartida: 0,         // ms
     regaloPendiente: false,   // primera Propina doble al volver
+    mejoras: {},              // F5: 'plancha': nivel 0–3
+    decoracion: {},           // F5: 'planta-1': true
+    opciones: {},             // F5: ver HP.opciones
+    economia: [],             // F5: [{ dia: '1-3', ganada, gastada }] para el gráfico del debug
   });
 
   const G = { datos: vacio() };
@@ -32,6 +36,12 @@
 
   G.guardar = function () {
     try { localStorage.setItem(CLAVE, JSON.stringify(G.datos)); } catch (e) { /* sin guardado: sigue */ }
+  };
+
+  // Lo gastado en la Tienda se suma al último Día jugado (gráfico de economía)
+  G.anotarGasto = function (cuanto) {
+    const e = G.datos.economia;
+    if (e.length) e[e.length - 1].gastada += cuanto;
   };
 
   G.borrar = function () {
@@ -96,6 +106,8 @@
         out.sueldo = HP.CFG.sueldoPorLocal * local;
       }
       d.plata += out.premio + out.sueldo;
+      d.economia.push({ dia: k, ganada: plata + out.premio + out.sueldo, gastada: 0 });
+      if (d.economia.length > 60) d.economia.shift();
       if (!localAbiertoAntes && G.localAbierto(local + 1) && local < HP.LOCALES) out.localNuevo = local + 1;
     } else {
       d.derrotas[k] = (d.derrotas[k] || 0) + 1;

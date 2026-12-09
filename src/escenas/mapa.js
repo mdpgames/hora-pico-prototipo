@@ -22,6 +22,7 @@
       // plata acumulada
       const arriba = d.el('div', 'mapa-arriba', null, cont);
       d.dato(arriba, ctx => D().moneda(ctx, 22, 22, 18), G.datos.plata);
+      if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba);
 
       const locales = d.el('div', 'locales', null, cont);
       for (let l = 1; l <= HP.LOCALES; l++) {
