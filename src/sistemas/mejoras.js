@@ -60,4 +60,6 @@
   // La Tienda se abre al pasar el Día 5 del Local 1 (decisión de Lutte, 09/12/2026; antes era con el primer Sueldo)
   HP.CFG.tiendaDesde = { local: 1, dia: 5 };
   HP.tiendaAbierta = () => HP.guardado.jugado(HP.CFG.tiendaDesde.local, HP.CFG.tiendaDesde.dia);
+  // ¿Te alcanza la plata para alguna Mejora? Entre Días la Tienda aparece solo si sí (Royal Match; decisión de Lutte 09/12/2026).
+  HP.alcanzaParaAlgo = () => HP.MEJORAS.some(k => { const p = HP.precioMejora(k); return p != null && HP.guardado.datos.plata >= p; });
 })(window.HP);

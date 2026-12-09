@@ -90,10 +90,9 @@
       if (r.prueba) {
         principal = d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', { prueba: true }), bs);
       } else {
-        // Desde que existe la Tienda, entre un Día y el otro se pasa siempre por ella; ahí se puede seguir sin comprar.
-        // (Papa's Burgeria arranca cada día en la tienda de mejoras [01]; pedido de Lutte 09/12/2026.)
-        const ir = (dia, boton) => HP.tiendaAbierta() ? () => HP.cambiarEscena('tienda', { siguiente: dia, boton }) : () => HP.jugarDia(dia.local, dia.dia);
-        const este = { local: r.local, dia: r.numero };
+        // Desde que existe la Tienda, entre un Día y el otro se pasa por ella si te alcanza para alguna Mejora;
+        // ahí se puede seguir sin comprar. (Papa's Burgeria [01] + Royal Match [inv. 10 R2]; Lutte 09/12/2026.)
+        const ir = (dia, boton) => () => (HP.tiendaAbierta() && HP.alcanzaParaAlgo()) ? HP.cambiarEscena('tienda', { siguiente: dia, boton }) : HP.jugarDia(dia.local, dia.dia);        const este = { local: r.local, dia: r.numero };
         if (r.paso && sig) principal = d.boton(HP.t('boton.seguir'), ir(sig, 'boton.seguir'), bs);
         const rep = d.boton(HP.t('boton.repetir'), ir(este, 'boton.repetir'), bs, !!principal);
         if (!principal) principal = rep;
