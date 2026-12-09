@@ -57,5 +57,7 @@
     return true;
   };
 
-  HP.tiendaAbierta = () => !!(HP.guardado.datos.sueldos && HP.guardado.datos.sueldos[1]);
+  // La Tienda se abre al pasar el Día 5 del Local 1 (decisión de Lutte, 09/12/2026; antes era con el primer Sueldo)
+  HP.CFG.tiendaDesde = { local: 1, dia: 5 };
+  HP.tiendaAbierta = () => HP.guardado.jugado(HP.CFG.tiendaDesde.local, HP.CFG.tiendaDesde.dia);
 })(window.HP);

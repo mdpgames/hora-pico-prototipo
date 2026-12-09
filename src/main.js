@@ -12,7 +12,7 @@
   HP.ajustar = function () {
     const L = HP.L(), W = L.w, H = L.h;
     const panel = document.getElementById('debug');
-    const anchoDebug = HP.DBG.activo ? (panel && panel.classList.contains('chico') ? 34 : 260) : 0;
+    const anchoDebug = HP.DBG.activo ? (panel && panel.classList.contains('chico') ? 34 : 280) : 0;
     const vw = window.innerWidth - anchoDebug, vh = window.innerHeight;
     const escala = Math.min(vw / W, vh / H);
     const offX = Math.floor((vw - W * escala) / 2), offY = Math.floor((vh - H * escala) / 2);
@@ -79,6 +79,11 @@
 
   // el canvas no espera a la tipografía: se pide al arrancar (se redibuja en cada cuadro)
   if (document.fonts && document.fonts.load) document.fonts.load('800 36px Nunito').catch(() => {});
+  // debug: ?debug&perfil=… arranca con ese progreso
+  if (HP.DBG.perfilInicial) {
+    HP.prueba.perfil(HP.DBG.perfilInicial, true);
+    history.replaceState(null, '', location.pathname + '?debug'); // si recargás, no vuelve a borrar el progreso
+  }
   HP.guardado.cargar();
   HP.entrada.iniciar(lienzo);
   HP.ajustar();

@@ -24,17 +24,20 @@
       datos = datos || { local: 1, dia: 1 };
       this.datosEntrada = datos;
       const CFG = HP.CFG, L = HP.L(), E = HP.Estaciones;
-      const R = this.reglas = armarReglas(datos);
+      const R = this.reglas = Object.assign({}, armarReglas(datos));
+      // debug: forzar Perfecto y Racha en cualquier Día
+      if (HP.DBG.forzarPerfecto) R.perfectoActivo = true;
+      if (HP.DBG.forzarRacha) R.rachaActiva = true;
       this.azar = U.azar(R.semilla + (this.simulando ? Math.floor(Math.random() * 1e6) : 0));
 
       // Ayuda dinámica: 2 derrotas seguidas → más paciencia y menos clientes (y se avisa en la Previa)
       const derrotas = R.local ? HP.guardado.derrotas(R.local, R.numero) : 0;
-      this.ayudado = !this.simulando && derrotas >= CFG.ayuda.derrotasParaAyudar;
+      this.ayudado = !this.simulando && (derrotas >= CFG.ayuda.derrotasParaAyudar || HP.DBG.forzarAyuda);
       // Mejoras compradas (el jugador simulado puede usar otros niveles)
       const M = this.mejoras = HP.efectosMejoras(this.nivelesSim || (datos.prueba ? {} : HP.guardado.datos.mejoras));
       this.factorFila = M.factorFila;
       this.factorPaciencia = 1 + Math.min((this.ayudado ? CFG.ayuda.pacienciaExtra : 0) + M.pacienciaExtra, CFG.ayuda.topePacienciaTotal);
-      this.factorClientes = this.ayudado ? 1 - CFG.ayuda.menosClientes : 1;
+      this.factorClientes = (this.ayudado ? 1 - CFG.ayuda.menosClientes : 1) * (this.simulando ? 1 : HP.DBG.clientesX);
       this.regalo = !this.simulando && HP.guardado.datos.regaloPendiente;
 
       this.reloj = 0;
@@ -106,7 +109,7 @@
         for (let k = 0; k < n && menu.length; k++) pedido.push(menu.splice(Math.floor(az() * menu.length), 1)[0]);
         return pedido;
       };
-      const paciencia = R.paciencia_s ? R.paciencia_s * this.factorPaciencia : null;
+      const paciencia = R.paciencia_s ? R.paciencia_s * this.factorPaciencia * (this.simulando ? 1 : HP.DBG.pacienciaX) : null;
       // El primer cliente de cada Día del Local 1 nunca se va [07-R4]
       const nuncaSeVa = (i) => i === 0 && (R.local === 1 || R.local === 0);
       let t = R.primero != null ? R.primero : 1.0;
@@ -160,7 +163,7 @@
     actualizar(dt) {
       if (this.pausado || this.terminado || this.recordatorio) return;
       dt *= HP.DBG.tiempo;
-      this.reloj += dt;
+      if (!HP.DBG.relojQuieto || this.simulando) this.reloj += dt;
       const R = this.reglas;
 
       if (R.reloj) {

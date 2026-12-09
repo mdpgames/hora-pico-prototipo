@@ -69,7 +69,7 @@ html, body {
 
 /* Panel de debug */
 #debug {
-  position: fixed; right: 0; top: 0; bottom: 0; width: 260px; overflow-y: auto;
+  position: fixed; right: 0; top: 0; bottom: 0; width: 280px; overflow-y: auto;
   background: rgba(20, 14, 10, 0.92); color: #eee; font: 13px/1.4 Consolas, monospace;
   padding: 10px; z-index: 10;
 }
@@ -78,6 +78,13 @@ html, body {
 #debug button { font: 12px Consolas, monospace; margin: 2px; padding: 4px 6px; cursor: pointer; }
 #debug button.on { background: #1F9E89; color: #fff; }
 #debug .estado { white-space: pre; font-size: 11px; color: #bbb; }
+#debug .barra { position: sticky; top: -10px; background: #140e0a; padding: 4px 0; z-index: 1; }
+#debug details { border-top: 1px solid #3a2e24; padding: 2px 0; }
+#debug summary { cursor: pointer; color: #ffc93c; font-weight: bold; padding: 4px 0; }
+#debug .nota { color: #999; font-size: 11px; margin: 4px 2px 0; }
+#debug label.num { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 2px; font-size: 12px; }
+#debug label.num input { width: 64px; font: 12px Consolas, monospace; }
+#debug.chico > *:not(.barra) { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   #girar .telefono { animation: none; }

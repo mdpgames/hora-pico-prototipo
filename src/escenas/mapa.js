@@ -9,7 +9,7 @@
     const R = HP.datosDia(local, numero);
     if (!R) return;
     const ayuda = HP.guardado.derrotas(local, numero) >= HP.CFG.ayuda.derrotasParaAyudar;
-    if (R.novedad || R.meta || ayuda || HP.guardado.datos.regaloPendiente) HP.cambiarEscena('previa', { local, dia: numero });
+    if (!HP.DBG.saltarPrevia && (R.novedad || R.meta || ayuda || HP.guardado.datos.regaloPendiente)) HP.cambiarEscena('previa', { local, dia: numero });
     else HP.cambiarEscena('dia', { local, dia: numero });
   };
 

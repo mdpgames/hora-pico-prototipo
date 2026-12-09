@@ -51,7 +51,8 @@
       if (r.premio) d.el('p', 'aviso', HP.t('resultado.premio', { cantidad: r.premio }), der);
       if (r.sueldo) d.el('p', 'aviso', HP.t('resultado.sueldo', { cantidad: r.sueldo }), der);
       if (r.localNuevo) d.el('p', 'aviso', HP.t('resultado.localAbierto', { numero: r.localNuevo }), der);
-      if (r.sueldo && r.local === 1) d.el('p', 'aviso', HP.t('tienda.abierta'), der); // la Tienda se abre con el primer Sueldo
+      // la Tienda se abre la primera vez que se pasa el Día 5 del Local 1
+      if (r.paso && r.primeraVez && r.local === HP.CFG.tiendaDesde.local && r.numero === HP.CFG.tiendaDesde.dia) d.el('p', 'aviso', HP.t('tienda.abierta'), der);
 
       // Mañana: dibujo de la próxima novedad
       const sig = r.paso && !r.prueba ? HP.guardado.siguiente(r.local, r.numero) : null;
