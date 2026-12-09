@@ -19,7 +19,7 @@
       // Una sola línea: lo nuevo del Día (o, al repetir un Día con Meta, la Meta)
       const visto = HP.guardado.jugado(R.local, R.numero);
       let linea = null;
-      if (R.novedad === 'meta') linea = HP.t('previa.meta', { minutos: Math.round(R.reloj / 60) });
+      if (R.novedad === 'meta') linea = HP.t('previa.meta', { minutos: Math.round((R.reloj + (HP.opcion('sinApuro') ? HP.CFG.sinApuroExtraS : 0)) / 60) });
       else if (R.novedad && !(visto && R.meta)) linea = HP.t('previa.' + R.novedad);
       else if (R.meta) linea = HP.t('previa.repetirMeta');
       if (linea) d.el('p', null, linea, der);

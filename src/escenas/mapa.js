@@ -7,6 +7,16 @@
   const D = () => HP.dibujo;
 
   // Abre un Día: Previa si trae algo que contar; si no, directo al Día.
+  // El próximo Día sin jugar (el primero abierto y no jugado). null si ya jugaste todos los abiertos.
+  HP.proximoDia = function () {
+    const G = HP.guardado;
+    for (let l = 1; l <= HP.LOCALES; l++) {
+      if (!HP.NIVELES[l] || !HP.NIVELES[l].dias) continue;
+      for (let n = 1; n <= HP.DIAS_POR_LOCAL; n++) if (G.abierto(l, n) && !G.jugado(l, n)) return { local: l, dia: n };
+    }
+    return null;
+  };
+
   HP.jugarDia = function (local, numero) {
     const R = HP.datosDia(local, numero);
     if (!R) return;
@@ -60,7 +70,7 @@
   function nodos(L) {
     const horizontal = L.w > L.h, cols = horizontal ? 5 : 3;
     const x0 = L.w * (horizontal ? 0.12 : 0.17), x1 = L.w * (horizontal ? 0.88 : 0.83);
-    const y0 = horizontal ? 250 : 330, dy = horizontal ? 200 : 190;
+    const y0 = horizontal ? 236 : 330, dy = horizontal ? 172 : 190; // abajo queda lugar para JUGAR
     const out = [];
     for (let i = 0; i < HP.DIAS_POR_LOCAL; i++) {
       const fila = Math.floor(i / cols), k = i % cols, col = fila % 2 ? cols - 1 - k : k;
@@ -80,6 +90,7 @@
       d.plata(arriba, G.datos.plata, 52);
       d.el('div', 'espacio', null, arriba);
       if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba).classList.add('comprar');
+      d.boton(HP.t('boton.opciones'), () => HP.abrirOpciones(), arriba, true);
 
       // Local 1: título en cinta y el camino de Días
       const l = 1, NL = HP.NIVELES[l];
@@ -101,6 +112,14 @@
       }
       this.siguiente = siguiente;
       this.jefaEn = siguiente || this.estado.reduce((u, e, i) => (e.jugado ? i + 1 : u), 1); // todo jugado: la Jefa queda en el último
+
+      // JUGAR grande abajo: juega el próximo Día sin tener que entender el camino [10]. Es el único que respira.
+      const prox = HP.proximoDia();
+      if (prox) {
+        const j = d.boton(HP.t('mapa.jugarDia', { numero: prox.dia }), () => HP.jugarDia(prox.local, prox.dia), cont);
+        j.classList.add('grande', 'respira', 'jugar-mapa');
+        cont.classList.add('con-jugar');
+      }
 
       // Regalo de regreso (se cuenta cuando pasa)
       if (G.datos.regaloPendiente) {

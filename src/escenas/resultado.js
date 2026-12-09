@@ -54,6 +54,8 @@
       }
       if (r.meta && r.paso) d.el('div', 'titulo-grande festejo', HP.t('resultado.estrellas' + r.estrellas), cuerpo);
       if (r.meta && !r.paso) d.el('p', null, HP.t('resultado.sinMeta', { cantidad: r.falta }), cuerpo);
+      // Tras 2 derrotas en este Día, se ofrece Sin apuro; apagado, decide el jugador [10-R12]
+      if (!r.paso && !r.prueba && !HP.opcion('sinApuro') && HP.guardado.derrotas(r.local, r.numero) >= 2) HP.filaOpcion('sinApuro', d.el('div', 'lista-opciones oferta', null, cuerpo));
 
       // Datos: plata (cuenta para arriba), clientes atendidos y los que se fueron, mejor Racha
       const datosFila = d.el('div', 'fila-datos', null, cuerpo);

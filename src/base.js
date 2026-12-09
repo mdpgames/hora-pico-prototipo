@@ -74,5 +74,5 @@ window.HP = window.HP || {};
 
   // Menos movimiento: preferencia del sistema o interruptor de DBG (Opciones llega en F5).
   const prefiere = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  HP.menosMov = () => prefiere || !!(HP.DBG && HP.DBG.menosMovimiento);
+  HP.menosMov = () => prefiere || !!(HP.DBG && HP.DBG.menosMovimiento) || !!(HP.opcion && HP.opcion('menosMov'));
 })(window.HP);

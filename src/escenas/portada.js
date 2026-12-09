@@ -10,8 +10,10 @@
       d.limpiar();
       const capa = d.el('div', 'portada');
       d.boton(HP.t('boton.jugar'), () => {
-        if (HP.guardado.datos.primeraVez) HP.cambiarEscena('dia', { local: 1, dia: 1 });
-        else HP.cambiarEscena('mapa');
+        // JUGAR siempre juega: el primer Día o el próximo sin jugar. El Mapa es opcional [10].
+        if (HP.guardado.datos.primeraVez) return HP.cambiarEscena('dia', { local: 1, dia: 1 });
+        const prox = HP.proximoDia();
+        if (prox) HP.jugarDia(prox.local, prox.dia); else HP.cambiarEscena('mapa');
       }, capa).classList.add('grande', 'respira');
       d.el('p', 'marca-de', HP.t('portada.marca', { marca: HP.MARCA.nombre }), capa);
       this.t = 0;

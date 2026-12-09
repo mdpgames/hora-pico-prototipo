@@ -41,7 +41,9 @@
       this.regalo = !this.simulando && HP.guardado.datos.regaloPendiente;
 
       this.reloj = 0;
-      this.duracion = R.reloj || 0;
+      // Sin apuro (Opciones): los clientes no se van y el Día dura 1 minuto más [03-R11; 10]
+      this.sinApuro = !this.simulando && HP.opcion('sinApuro');
+      this.duracion = R.reloj ? R.reloj + (this.sinApuro ? HP.CFG.sinApuroExtraS : 0) : 0;
       this.plata = 0; this.plataVista = 0;
       this.servidos = 0; this.perdidos = 0; this.quemados = 0;
       this.textos = [];
@@ -95,7 +97,7 @@
       }
     },
 
-    salir() { this.activo = false; HP.dom.limpiar(); },
+    salir() { this.activo = false; clearInterval(this.cuentaId); this.capaPausa = null; HP.dom.limpiar(); },
 
     activa(k) { return this.estaciones[k] && this.estaciones[k].activa !== false; },
 
@@ -260,7 +262,7 @@
     },
 
     pacienciaCongelada(c) {
-      return HP.DBG.pacienciaInfinita || this.reglas.paciencia_s == null || (c.estado === 'puesto' && !c.pidio) || c.feliz > 0;
+      return HP.DBG.pacienciaInfinita || this.sinApuro || this.reglas.paciencia_s == null || (c.estado === 'puesto' && !c.pidio) || c.feliz > 0;
     },
 
     clienteSeVa(c) {
@@ -543,8 +545,20 @@
     alSoltar(p, info) {
       const a = this.arrastre, pe = this.pendiente;
       this.arrastre = null; this.pendiente = null;
+      // Toque que se corre [10-R18]: si se suelta cerca del inicio o en la misma estación, es un toque, no un arrastre
+      if (a && pe && this.fueToque(a, pe, p)) {
+        a.item.arrastrado = false;
+        if (!a.comp) { a.item.x = a.origen.x; a.item.y = a.origen.y + (a.y0 || 0); }
+        return this.tocar(pe.p);
+      }
       if (a) return this.soltarArrastre(a, p);
       if (pe) this.tocar(pe.p);
+    },
+
+    fueToque(a, pe, p) {
+      if (Math.sqrt(U.dist2(p, pe.p)) < HP.CFG.toque.toqueQueSeCorre) return true;
+      const est = pe.f && this.estaciones[pe.f.k];
+      return !!(est && est.rect && U.dentro(p, U.inflar(est.rect, HP.CFG.toque.inflar)));
     },
 
     soltarArrastre(a, p) {
@@ -756,11 +770,32 @@
         this.capaPausa = d.capa();
         const panel = d.panel(this.capaPausa, 'pausa', HP.t('pausa.titulo'));
         panel.style.paddingTop = '70px';
+        // VOLVER grande arriba; lo que pierde el Día (REPETIR, MAPA) chico, abajo y separado [10-R42]
         const bs = d.el('div', 'botones', null, panel);
-        d.boton(HP.t('boton.volver'), () => this.pausar(false), bs).classList.add('respira');
-        d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', this.datosEntrada), bs, true);
-        if (this.reglas.local) d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
+        d.boton(HP.t('boton.volver'), () => this.cuentaYVolver(), bs).classList.add('respira', 'grande');
+        const chicos = d.el('div', 'botones pausa-chicos', null, panel);
+        d.boton(HP.t('boton.opciones'), () => HP.abrirOpciones(), chicos, true);
+        d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', this.datosEntrada), chicos, true);
+        if (this.reglas.local) d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), chicos, true);
       } else if (this.capaPausa) { this.capaPausa.remove(); this.capaPausa = null; }
+    },
+
+    // Al volver de la Pausa, 3, 2, 1 antes de que corra el reloj: que la mano llegue a la pantalla [10-R39]
+    cuentaYVolver() {
+      if (this.capaPausa) { this.capaPausa.remove(); this.capaPausa = null; }
+      const capa = HP.dom.capa(); capa.classList.add('capa-cuenta');
+      this.capaPausa = capa;
+      const num = HP.dom.el('div', 'cuenta-atras', '3', capa);
+      let n = 3;
+      const paso = () => {
+        if (this.capaPausa !== capa) return;
+        if (document.hidden) { capa.remove(); this.capaPausa = null; return this.pausar(true); }
+        n--;
+        if (n <= 0) { capa.remove(); this.capaPausa = null; this.pausado = false; return; }
+        num.textContent = String(n);
+        num.classList.remove('late'); void num.offsetWidth; num.classList.add('late');
+      };
+      this.cuentaId = setInterval(() => { paso(); if (this.capaPausa !== capa) clearInterval(this.cuentaId); }, HP.CFG.cuentaVolverMs);
     },
 
     // ---- HUD (el botón de pausa es DOM: es un botón de verdad)
@@ -842,7 +877,7 @@
       const otros = this.clientes.filter(c => !enFila.includes(c));
       enFila.slice().reverse().forEach(c => {
         const info = c.dibujar(ctx);
-        if (c.estado === 'fila' && this.reglas.paciencia_s != null) c.dibujarCorazones(ctx, c.x, info.cabezaY - info.r - 16 - (this.fila.indexOf(c) % 2) * 22, 13);
+        if (c.estado === 'fila' && this.reglas.paciencia_s != null && !this.sinApuro) c.dibujarCorazones(ctx, c.x, info.cabezaY - info.r - 16 - (this.fila.indexOf(c) % 2) * 22, 13);
       });
       otros.forEach(c => c.dibujar(ctx));
 
@@ -851,7 +886,7 @@
         const c = pu.cliente && pu.cliente.estado === 'puesto' ? pu.cliente : null;
         pu.bandeja.dibujar(ctx, c, this.reloj);
         if (c) {
-          if (this.reglas.paciencia_s != null) c.dibujarCorazones(ctx, pu.cx, L.corazonesY, 22);
+          if (this.reglas.paciencia_s != null && !this.sinApuro) c.dibujarCorazones(ctx, pu.cx, L.corazonesY, 22); // sin apuro no hay corazones
           c.dibujarGlobo(ctx, pu.cx, L.globoY, pu.bandeja);
         }
       });

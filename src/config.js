@@ -7,6 +7,7 @@
     toque: {
       inflar: 0.20,          // zona de toque 20 % más grande que el dibujo [07-R14]
       umbralArrastre: 12,    // px lógicos para que cuente como arrastre
+      toqueQueSeCorre: 60,   // soltar a menos de esto del inicio (≈ 5 mm en el celular) cuenta como toque [10-R18]
     },
 
     paciencia: {
@@ -29,6 +30,8 @@
     },
     sueldoPorLocal: 100,     // al terminar cada Local: +100 × número de Local
     esperaMaxS: 4,           // con un Puesto libre y nadie en la Fila, el próximo cliente llega a más tardar en 4 s
+    cuentaVolverMs: 700,     // al volver de la Pausa: 3, 2, 1, cada número dura esto
+    sinApuroExtraS: 60,      // Opciones > Sin apuro: segundos más por Día (y los clientes no se van)
     entregaSolaS: 0.35,      // la Bandeja completa se entrega sola después de esto (se ve brillar un instante)
     regresoHoras: 8,         // regalo de regreso: la primera Propina vale doble
     estrellasParaAbrir: 0.60, // 60 % de las estrellas posibles en Días con Meta

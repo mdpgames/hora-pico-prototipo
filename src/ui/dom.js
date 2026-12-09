@@ -41,6 +41,12 @@
         const x = HP.dom.boton('×', cerrar, p);
         x.classList.add('boton-cerrar'); x.setAttribute('aria-label', HP.t('boton.cerrar'));
       }
+      // Si el contenido (Letra grande, avisos extra) no entra en el alto de la pantalla, el panel se achica un poco (hasta 0,92, para que los botones sigan midiendo ≥ 40 px CSS)
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        const max = (HP.DBG && HP.DBG.vertical ? 1280 : 720) - 48;
+        const s = Math.max(0.92, Math.min(1, max / (p.offsetHeight || 1)));
+        p.style.scale = s < 1 ? String(s) : '';
+      }).observe(p);
       return p;
     },
 

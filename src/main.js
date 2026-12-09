@@ -118,7 +118,7 @@
     history.replaceState(null, '', location.pathname + '?debug'); // si recargás, no vuelve a borrar el progreso
   }
   HP.guardado.cargar();
-  HP.aplicarMarca();
+  HP.aplicarMarca(); HP.aplicarOpciones();
   HP.entrada.iniciar(lienzo);
   HP.ajustar();
   if (HP.DBG.activo) setTimeout(HP.ajustar, 0); // el panel de debug se arma después

@@ -24,6 +24,17 @@
     ['efectos', 'musica', 'ambiente'].forEach(n => { const g = A.ctx.createGain(); g.connect(A.maestro); A.buses[n] = g; });
     A.buses.musica.gain.value = 0.35;   // música debajo de los efectos [06-R24]
     A.buses.ambiente.gain.value = 0.3;
+    A.setVolumenes(A.vol);
+  };
+
+  // Opciones: Música y Sonidos por separado [10-R35]
+  A.vol = { musica: true, sonidos: true };
+  A.setVolumenes = function (v) {
+    A.vol = Object.assign({}, A.vol, v);
+    if (!A.ctx) return;
+    A.buses.musica.gain.value = A.vol.musica ? 0.35 : 0;
+    A.buses.efectos.gain.value = A.vol.sonidos ? 1 : 0;
+    A.buses.ambiente.gain.value = A.vol.sonidos ? 0.3 : 0;
   };
 
   // El navegador deja el audio suspendido hasta el primer toque [06-R25]. En F3 pasa al toque de JUGAR.

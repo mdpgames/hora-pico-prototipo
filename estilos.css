@@ -108,7 +108,7 @@ html, body {
 }
 @keyframes entraPanel { from { transform: scale(0.82) translateY(24px); opacity: 0; } }
 .panel h1 { margin: 0 0 14px; font-size: 44px; line-height: 1.15; }
-.panel p  { margin: 8px 0; font-size: 28px; line-height: 1.45; }
+.panel p  { margin: 8px 0; font-size: 34px; line-height: 1.45; }
 .cinta {
   position: absolute; left: -20px; right: -20px; top: -30px; height: 70px;
   display: flex; align-items: center; justify-content: center;
@@ -138,9 +138,9 @@ html, body {
 
 /* Informativo: sin forma de botón (sin borde, sin fondo de botón, sin sombra, sin cursor de mano) */
 .dibujito { display: block; }
-.dato { display: flex; align-items: center; gap: 8px; font-size: 28px; }
+.dato { display: flex; align-items: center; gap: 8px; font-size: 32px; }
 .dato b { font-family: var(--display); font-weight: 400; font-size: 38px; }
-.aviso { font-size: 28px; margin: 6px 0; color: #6A4426; }
+.aviso { font-size: 32px; margin: 6px 0; color: #6A4426; }
 .fila-datos { display: flex; gap: 34px; justify-content: center; margin: 12px 0 22px; }
 
 /* Panel de debug */
@@ -210,7 +210,7 @@ html, body {
 .chispa { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #FFE27A; border: 2px solid var(--contorno); pointer-events: none;
   animation: chispa 600ms var(--entra) forwards; }
 @keyframes chispa { to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
-.manana { display: flex; align-items: center; gap: 10px; font-size: 28px; margin-top: 4px; }
+.manana { display: flex; align-items: center; gap: 10px; font-size: 32px; margin-top: 4px; }
 .resultado .fila-datos { justify-content: center; gap: 30px; margin: 8px 0 18px; }
 .resultado .centro { text-align: center; }
 
@@ -229,7 +229,7 @@ body.vertical .mejoras { grid-template-columns: repeat(2, 1fr); }
 .niveles { display: flex; gap: 6px; }
 .nivel { width: 30px; height: 16px; border-radius: 8px; background: #E2D2BA; border: 2px solid var(--contorno); }
 .nivel.lleno { background: linear-gradient(#FFE08A, var(--dorado)); }
-.mejora p { margin: 0; font-size: 28px; min-height: 2.5em; line-height: 1.25; font-weight: 700; }
+.mejora p { margin: 0; font-size: 30px; min-height: 2.5em; line-height: 1.25; font-weight: 700; }
 .mejora-compra { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
 .precio { display: flex; align-items: center; gap: 6px; font-size: 34px; }
 .boton .precio { font-size: 30px; gap: 4px; margin-left: 12px; }
@@ -280,3 +280,44 @@ body.vertical .previa-fila { gap: 8px; }
 body.vertical .mejoras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body.vertical .mejora-compra .boton { min-width: 0; padding: 0 12px 4px; }
 body.vertical .panel > .cinta { left: 24px; right: 24px; }
+
+/* Mapa: JUGAR grande abajo con el próximo Día [10]; el nodo del Día siguiente queda resaltado pero quieto (un solo botón que respira) */
+.boton.jugar-mapa { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: 490px; white-space: nowrap; padding: 0 44px 6px; }
+body.vertical .boton.jugar-mapa { top: 1010px; }
+.mapa.con-jugar .boton.boton-dia.nuevo { animation: none; }
+
+/* ---- Opciones: una fila por opción, nombre grande y SÍ / NO como botón [10] ---- */
+.panel.opciones { min-width: 560px; padding-top: 66px; }
+.lista-opciones { display: flex; flex-direction: column; gap: 14px; margin: 0 0 20px; }
+.opcion { display: flex; align-items: center; justify-content: space-between; gap: 24px; font-size: 32px; }
+.opcion .boton.opcion-valor { min-width: 150px; }
+body.vertical .panel.opciones { min-width: 0; width: 640px; box-sizing: border-box; }
+.opcion-nombre { text-align: left; }
+.opcion-info { margin: 2px 0 0; font-size: 32px; font-weight: 700; color: #6A4426; max-width: 420px; line-height: 1.25; }
+
+/* ---- 50+ [10-R23]: lo que informa ≥ 32 lógicos (16 px CSS), las frases ≥ 34–36. Letra grande (Opciones) ×1,25 [10-R26] ---- */
+body.letra-grande .panel p, body.letra-grande .aviso, body.letra-grande .opcion-info,
+body.letra-grande .dato, body.letra-grande .manana { zoom: 1.25; }
+.lista-opciones.oferta { margin: 10px 0 4px; padding: 12px 18px; border-radius: 18px; background: rgba(106,68,38,0.08); }
+
+/* Pausa: VOLVER grande arriba; abajo, separados y chicos, OPCIONES, REPETIR y MAPA [10-R42] */
+.pausa-chicos { margin-top: 36px; gap: 14px; }
+.pausa-chicos .boton { min-width: 150px; font-size: 28px; }
+.capa-cuenta { background: rgba(43,29,20,0.35); }
+.cuenta-atras { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center;
+  font-family: var(--display); font-size: 200px; color: #fff; -webkit-text-stroke: 8px var(--contorno); paint-order: stroke fill;
+  text-shadow: 0 10px 0 var(--contorno); pointer-events: none; }
+.cuenta-atras.late { animation: late 0.35s ease-out; }
+@keyframes late { from { scale: 1.3; } to { scale: 1; } }
+body.menos-mov .cuenta-atras.late { animation: none; }
+/* Apaisado: las 5 opciones en 2 columnas para que el panel entre en 720 de alto */
+body:not(.vertical) .panel.opciones { width: 1100px; box-sizing: border-box; }
+body:not(.vertical) .panel.opciones .lista-opciones { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; row-gap: 18px; }
+body:not(.vertical) .panel.opciones .opcion:first-child { grid-column: 1 / -1; }
+body:not(.vertical) .panel.opciones .opcion:first-child .opcion-info { max-width: none; }
+.capa-opciones, .capa-cuenta { z-index: 3; }
+.panel .opcion-info { font-size: 32px; margin: 2px 0 0; }
+.oferta .opcion { gap: 16px; }
+.oferta .opcion-info { max-width: 560px; }
+/* Apaisado: Previa y Resultado más anchos, así las frases ocupan menos renglones (sobre todo con Letra grande) */
+body:not(.vertical) .panel.previa, body:not(.vertical) .panel.resultado { width: 1000px; max-width: 1000px; box-sizing: border-box; }

@@ -11,7 +11,7 @@
     },
     boton: {
       jugar: 'JUGAR', seguir: 'SEGUIR', volver: 'VOLVER', repetir: 'REPETIR', mapa: 'MAPA',
-      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES', cerrar: 'Cerrar',
+      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES', cerrar: 'Cerrar', listo: 'LISTO',
     },
     // Tienda: cada Mejora dice qué cambia el nivel que comprás (aprende: dato literal, con número).
     tienda: {
@@ -60,14 +60,17 @@
       localAbierto: 'Se abrió el Local {numero}.',
     },
     pausa: { titulo: 'Pausa' },
+    opciones: { titulo: 'Opciones', sinApuro: 'Sin apuro', sinApuroInfo: 'Los clientes no se van y tenés 1 minuto más por Día.', musica: 'Música', sonidos: 'Sonidos', letraGrande: 'Letra grande', menosMov: 'Menos movimiento', si: 'SÍ', no: 'NO' },
     mapa: {
       local1: 'El Carrito de la plaza',
       local: 'Local {numero}',
+      jugarDia: 'JUGAR DÍA {numero}',
     },
   };
   HP.TEXTOS = T;
 
   // HP.t('resultado.sinMeta', { cantidad: 12 })
+  HP.hayTexto = clave => typeof clave.split('.').reduce((o, k) => (o ? o[k] : undefined), T) === 'string';
   HP.t = function (clave, vars) {
     let s = clave.split('.').reduce((o, k) => (o ? o[k] : undefined), T);
     if (typeof s !== 'string') { console.warn('Falta el texto', clave); return clave; }
