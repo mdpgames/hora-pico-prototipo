@@ -9,7 +9,22 @@
 
   HP.vista = { escala: 1, offX: 0, offY: 0, dpr: 1 };
 
+  // Orientación: el layout sigue a la pantalla (vertical si es más alta que ancha). En debug se puede forzar.
+  // En pleno Día no se cambia (habría que reiniciarlo): se ve con bandas y el cambio se aplica en la próxima pantalla.
+  function quiereVertical() {
+    if (HP.DBG.forzar) return HP.DBG.forzar === 'vertical';
+    return window.innerHeight > window.innerWidth;
+  }
+  function enPlenoDia() { const d = HP.escenas.dia; return HP.nombreEscena === 'dia' && d && !d.terminado; }
   HP.ajustar = function () {
+    const quiere = quiereVertical();
+    if (quiere !== !!HP.DBG.vertical && !enPlenoDia()) {
+      HP.DBG.vertical = quiere;
+      if (HP.escenaActual && !HP.cambiando) { ajustarYa(); return cambiarYa(HP.nombreEscena, HP.datosEscena); }
+    }
+    ajustarYa();
+  };
+  function ajustarYa() {
     const L = HP.L(), W = L.w, H = L.h;
     const panel = document.getElementById('debug');
     const anchoDebug = HP.DBG.activo ? (panel && panel.classList.contains('chico') ? 34 : 280) : 0;
@@ -18,14 +33,15 @@
     const offX = Math.floor((vw - W * escala) / 2), offY = Math.floor((vh - H * escala) / 2);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     HP.vista = { escala, offX, offY, dpr };
-    [marco, lienzo, capaUi].forEach(e => { e.style.width = W + 'px'; e.style.height = H + 'px'; });
+    // ext: toda la pantalla en coordenadas del juego (la zona segura es 0..W × 0..H); los fondos la llenan
+    document.body.classList.toggle('vertical', !!HP.DBG.vertical);
+    HP.vista.ext = { x: -offX / escala, y: -offY / escala, w: vw / escala, h: vh / escala };
+    [marco, capaUi].forEach(e => { e.style.width = W + 'px'; e.style.height = H + 'px'; });
     marco.style.transform = 'translate(' + offX + 'px,' + offY + 'px) scale(' + escala + ')';
-    lienzo.width = Math.round(W * escala * dpr);
-    lienzo.height = Math.round(H * escala * dpr);
-    // con el layout horizontal, pedir girar el teléfono si está vertical
-    const vertical = !HP.DBG.vertical && window.innerHeight > window.innerWidth && window.innerWidth < 900;
-    document.getElementById('girar').classList.toggle('visible', vertical);
-  };
+    lienzo.style.width = vw + 'px'; lienzo.style.height = vh + 'px';
+    lienzo.width = Math.round(vw * dpr);
+    lienzo.height = Math.round(vh * dpr);
+  }
   window.addEventListener('resize', HP.ajustar);
   window.addEventListener('orientationchange', HP.ajustar);
 
@@ -38,6 +54,8 @@
     if (prev && prev.salir) prev.salir();
     HP.escenaActual = HP.escenas[nombre];
     HP.nombreEscena = nombre;
+    HP.datosEscena = datos;
+    if (quiereVertical() !== !!HP.DBG.vertical) { HP.DBG.vertical = quiereVertical(); ajustarYa(); } // giró durante el Día
     if (HP.escenaActual.entrar) HP.escenaActual.entrar(datos);
   }
   // Cambio de pantalla con cortina: tapa en 160 ms, cambia y destapa. Los paneles sobre el Día (Pausa, Resultado) no la usan.
@@ -79,8 +97,9 @@
     if (esc && esc.actualizar) esc.actualizar(dtMs / 1000);
 
     const v = HP.vista, L = HP.L();
-    ctx.setTransform(v.escala * v.dpr, 0, 0, v.escala * v.dpr, 0, 0);
-    ctx.clearRect(0, 0, L.w, L.h);
+    const e = v.ext || { x: 0, y: 0, w: L.w, h: L.h };
+    ctx.setTransform(v.escala * v.dpr, 0, 0, v.escala * v.dpr, v.offX * v.dpr, v.offY * v.dpr);
+    ctx.fillStyle = '#2B1D14'; ctx.fillRect(e.x, e.y, e.w, e.h);
     if (esc && esc.dibujar) esc.dibujar(ctx);
     if (!enDia) HP.particulas.dibujar(ctx);
     if (HP.DBG.verFps) {

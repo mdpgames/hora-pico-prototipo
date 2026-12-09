@@ -10,7 +10,11 @@
     el(tag, clase, texto, padre) {
       const e = document.createElement(tag);
       if (clase) e.className = clase;
-      if (texto != null) e.textContent = texto;
+      if (clase && /(^| )cinta( |$)/.test(clase)) {
+        // Cinta de título: puntas plegadas detrás, banda encima y el texto arriba de todo
+        ['cola izq', 'cola der', 'banda'].forEach(c => { const p = document.createElement('span'); p.className = c; e.appendChild(p); });
+        const t = document.createElement('span'); t.className = 'texto'; t.textContent = texto == null ? '' : texto; e.appendChild(t);
+      } else if (texto != null) e.textContent = texto;
       (padre || ui()).appendChild(e);
       return e;
     },
@@ -66,7 +70,8 @@
     // Ícono + número, sin rótulo (plata, clientes, Racha).
     dato(padre, dibujar, valor) {
       const e = HP.dom.el('div', 'dato', null, padre);
-      HP.dom.dibujo(44, 44, dibujar, e);
+      // el dibujo se hace en 44 y se muestra en 52 (09-R4)
+      HP.dom.dibujo(52, 52, (ctx, w, h) => { ctx.save(); ctx.scale(52 / 44, 52 / 44); dibujar(ctx, 44, 44); ctx.restore(); }, e);
       HP.dom.el('b', null, String(valor), e);
       return e;
     },
@@ -77,15 +82,16 @@
       fila.className = 'marcas';
       marcas.forEach((v, i) => {
         const m = HP.dom.el('div', 'marca', null, fila);
-        HP.dom.dibujo(26 + i * 24, 36, (ctx, w, h) => {
+        // estrellas de 48 px y moneda de 44 (09-R4: 24 px CSS a escala 0,5)
+        HP.dom.dibujo(50 + i * 38, 50, (ctx, w, h) => {
           for (let k = 0; k <= i; k++) {
             ctx.fillStyle = '#FFC93C';
-            HP.dibujo.estrella(ctx, 13 + k * 24, h / 2, 11); ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+            HP.dibujo.estrella(ctx, 25 + k * 38, h / 2, 22); ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
           }
         }, m);
         const n = HP.dom.el('span', null, null, m);
-        HP.dom.dibujo(26, 26, ctx => HP.dibujo.moneda(ctx, 13, 13, 10), n);
+        HP.dom.dibujo(48, 48, ctx => HP.dibujo.moneda(ctx, 24, 24, 21), n);
         HP.dom.el('b', null, String(v), n);
       });
       return fila;

@@ -332,7 +332,7 @@
           ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
         }
         // Adentro, detrás del vidrio: estante, la comida apoyada y un vidrio con reflejos encima
-        const m = HP.util.centro(c), t = c.w * 0.66;
+        const m = HP.util.centro(c), t = c.w * 0.74;
         ctx.save();
         d.rr(ctx, c.x + 2, c.y + 2, c.w - 4, c.h - 4, 8); ctx.clip();
         ctx.fillStyle = 'rgba(214, 238, 246, 0.9)'; ctx.fillRect(c.x, c.y, c.w, c.h); // fondo frío de adentro

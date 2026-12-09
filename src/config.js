@@ -82,7 +82,7 @@
       },
       vertical: {
         w: 720, h: 1280,
-        hud: { alto: 120, fila: 35, plata: 40, racha: 190, faltan: 330, meta: { x: 40, w: 640, y: 90 }, reloj: 470, pausaDer: 14 },
+        hud: { alto: 120, fila: 35, plata: 40, racha: 190, faltan: 330, meta: { x: 40, w: 560, y: 90 }, reloj: 470, pausaDer: 14 },
         fila: { x: 10, y: 420, w: 170, h: 200 },
         puestos: { centroX: 455, ancho: 250, area: 520 },
         pies: 644, globoY: 372, corazonesY: 624, zonaCliente: { y: 372, h: 260 },

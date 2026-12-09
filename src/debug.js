@@ -27,7 +27,8 @@
     menosMovimiento: false,
     gris: false,
     sinSprites: false,     // dibujo por código en vez del arte
-    vertical: false,       // layout vertical 720×1280 de prueba [03-R17]
+    vertical: false,       // layout actual: lo elige main.js según la pantalla [03-R17]
+    forzar: null,          // 'vertical' u 'horizontal' para forzarlo desde el panel
   };
   const D = HP.DBG;
 
@@ -164,7 +165,7 @@
     add('Racha', () => { const r = HP.CFG.diaPrueba; r.rachaActiva = !r.rachaActiva; }, () => HP.CFG.diaPrueba.rachaActiva);
 
     sec('Pantalla y accesibilidad');
-    add('Vertical 720×1280', () => { D.vertical = !D.vertical; HP.ajustar(); HP.cambiarEscena(HP.nombreEscena, HP.escenaActual.datosEntrada || HP.escenaActual.datos); }, () => D.vertical);
+    add('Vertical 720×1280', () => { D.forzar = D.vertical ? 'horizontal' : 'vertical'; D.vertical = !D.vertical; HP.ajustar(); HP.cambiarEscena(HP.nombreEscena, HP.datosEscena); }, () => D.vertical);
     add('Sin sonido', () => HP.audio.setSilencio(!HP.audio.silencio), () => HP.audio.silencio);
     add('Menos movimiento', () => D.menosMovimiento = !D.menosMovimiento, () => D.menosMovimiento);
     add('Escala de grises', () => { D.gris = !D.gris; document.getElementById('lienzo').style.filter = D.gris ? 'grayscale(1)' : ''; }, () => D.gris);

@@ -23,13 +23,13 @@
       const horizontal = L.w > L.h;
       // fondo: la plaza entera, con viñeta
       const f = HP.sprite('fondo-local1');
+      const e = HP.vista.ext || { x: 0, y: 0, w: L.w, h: L.h }; // toda la pantalla
       if (f) {
-        const k = Math.max(L.w / f.naturalWidth, L.h / f.naturalHeight), w = f.naturalWidth * k, h = f.naturalHeight * k;
-        ctx.drawImage(f, (L.w - w) / 2, (L.h - h) / 2, w, h);
-      } else { ctx.fillStyle = '#FCEBD2'; ctx.fillRect(0, 0, L.w, L.h); }
-      const v = ctx.createRadialGradient(L.w / 2, L.h * 0.35, Math.min(L.w, L.h) * 0.25, L.w / 2, L.h / 2, Math.max(L.w, L.h) * 0.8);
+        HP.dibujo.fondoPlaza(ctx, f, e.x, e.y, e.w, e.h);
+      } else { ctx.fillStyle = '#FCEBD2'; ctx.fillRect(e.x, e.y, e.w, e.h); }
+      const v = ctx.createRadialGradient(L.w / 2, L.h * 0.35, Math.min(L.w, L.h) * 0.25, L.w / 2, L.h / 2, Math.max(e.w, e.h) * 0.8);
       v.addColorStop(0, 'rgba(43,29,20,0)'); v.addColorStop(1, 'rgba(43,29,20,0.5)');
-      ctx.fillStyle = v; ctx.fillRect(0, 0, L.w, L.h);
+      ctx.fillStyle = v; ctx.fillRect(e.x, e.y, e.w, e.h);
 
       // rayos suaves y lentos detrás del logo (quietos con Menos movimiento) [08-R17]
       const lx = L.w / 2, ly = horizontal ? 190 : 300, rr = horizontal ? 330 : 380;
@@ -45,8 +45,8 @@
       const js = horizontal ? 230 : 250, jx = horizontal ? L.w - js - 70 : L.w - js - 20;
       if (D.jefaArte) { ctx.save(); ctx.translate(jx, yMo - js * 0.8 + Math.sin(t * 2.2) * 3); D.jefaArte(ctx, 0, 0, js, 'saluda', 'contenta'); ctx.restore(); }
       if (mo) {
-        const k = (L.w + 40) / mo.naturalWidth, h = mo.naturalHeight * k;
-        ctx.drawImage(mo, -20, yMo, L.w + 40, h);
+        const k = (L.w + 40) / mo.naturalWidth, h = Math.max(mo.naturalHeight * k, e.y + e.h - yMo + 4);
+        ctx.drawImage(mo, e.x - 20, yMo, e.w + 40, h);
       }
       const yc = yMo + 8, tam = horizontal ? 120 : 130;
       const comida = [[0.2, 'hamburguesa'], [0.36, 'papas'], [0.52, 'vaso']];

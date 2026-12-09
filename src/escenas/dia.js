@@ -767,7 +767,7 @@
     armarHud() {
       const b = HP.dom.boton('II', () => this.pausar(true));
       b.setAttribute('aria-label', HP.t('pausa.titulo'));
-      Object.assign(b.style, { position: 'absolute', right: HP.L().hud.pausaDer + 'px', top: '6px', minWidth: '72px', minHeight: '56px', padding: '0', fontSize: '26px' });
+      Object.assign(b.style, { position: 'absolute', right: HP.L().hud.pausaDer + 'px', top: '4px', minWidth: '88px', width: '88px', minHeight: '88px', padding: '0 0 4px', fontSize: '34px' }); // 09-R1: 44 px CSS a escala 0,5
     },
     refrescarHud() {
       if (HP.DBG._estado) {
@@ -790,25 +790,28 @@
     dibujarFondoArte(ctx, L) {
       const f = HP.sprite('fondo-local1'), mo = HP.sprite('mostrador'), me = HP.sprite('mesada');
       if (!f || !mo || !me) return false;
-      const W = L.w, H = L.h, iw = f.naturalWidth, ih = f.naturalHeight, corte = ih * 0.606;
+      // Todo se estira hasta los bordes de la pantalla (ext), no solo la zona segura: sin bandas a los costados.
+      const e = HP.vista.ext || { x: 0, y: 0, w: L.w, h: L.h };
+      const W = L.w, iw = f.naturalWidth, ih = f.naturalHeight, corte = ih * 0.606;
+      const X0 = e.x, WW = e.w, Y0 = Math.min(0, e.y), Y1 = Math.max(L.h, e.y + e.h);
       const yb = L.mostrador.y + L.mostrador.h * 0.5;
-      // plaza (recortada a los costados si hace falta para no deformarla)
-      let sw = Math.min(iw, corte * W / yb);
-      ctx.drawImage(f, (iw - sw) / 2, 0, sw, corte, 0, 0, W, yb);
+      // plaza (recortada si hace falta para no deformarla)
+      let sw = Math.min(iw, corte * WW / (yb - Y0)), shp = Math.min(corte, sw * (yb - Y0) / WW);
+      ctx.drawImage(f, (iw - sw) / 2, corte - shp, sw, shp, X0, Y0, WW, yb - Y0);
       // azulejos
-      const sh = ih - corte; sw = Math.min(iw, sh * W / (H - yb));
-      ctx.drawImage(f, (iw - sw) / 2, corte, sw, sh, 0, yb, W, H - yb);
-      // mesada: sin deformar; las patas de las máquinas apoyan sobre la tapa (al 25 % del dibujo). Lo de abajo sale de pantalla.
+      const sh = ih - corte; sw = Math.min(iw, sh * WW / (Y1 - yb));
+      ctx.drawImage(f, (iw - sw) / 2, corte, sw, sh, X0, yb, WW, Y1 - yb);
+      // mesada: alto fijo (las patas de las máquinas apoyan sobre la tapa, al 25 % del dibujo); a lo ancho llega a los bordes
       const kMe = (W + 28) / me.naturalWidth, hMe = me.naturalHeight * kMe;
-      (L.mesas || [L.cocinaY + 200]).forEach(y => ctx.drawImage(me, -14, y - hMe * 0.25, W + 28, hMe));
+      (L.mesas || [L.cocinaY + 200]).forEach(y => ctx.drawImage(me, X0 - 14, y - hMe * 0.25, WW + 28, hMe));
       // mostrador: sin deformar, se ve la tapa y el canto; abajo, borde y sombra sobre la pared de la cocina
       const kMo = (W + 24) / mo.naturalWidth, yMo = L.mostrador.y - 16;
       const altoMo = Math.min(mo.naturalHeight * kMo, L.cocinaY - 2 - yMo), corteMo = altoMo / kMo;
       const gr = ctx.createLinearGradient(0, yMo + altoMo, 0, yMo + altoMo + 16);
       gr.addColorStop(0, 'rgba(59,36,24,0.28)'); gr.addColorStop(1, 'rgba(59,36,24,0)');
-      ctx.fillStyle = gr; ctx.fillRect(0, yMo + altoMo, W, 16);
-      ctx.drawImage(mo, 0, 0, mo.naturalWidth, corteMo, -12, yMo, W + 24, altoMo);
-      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(0, yMo + altoMo - 3, W, 3);
+      ctx.fillStyle = gr; ctx.fillRect(X0, yMo + altoMo, WW, 16);
+      ctx.drawImage(mo, 0, 0, mo.naturalWidth, corteMo, X0 - 12, yMo, WW + 24, altoMo);
+      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(X0, yMo + altoMo - 3, WW, 3);
       return true;
     },
 
@@ -916,9 +919,10 @@
       // franja del HUD: crema con borde oscuro y sombra sobre la escena
       const gb = ctx.createLinearGradient(0, 0, 0, H.alto);
       gb.addColorStop(0, '#FFF6E2'); gb.addColorStop(1, '#F2D9AE');
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, H.alto, W, 6);
-      ctx.fillStyle = gb; ctx.fillRect(0, 0, W, H.alto);
-      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(0, H.alto - 4, W, 4);
+      const e = HP.vista.ext || { x: 0, y: 0, w: W }, ey = Math.min(0, e.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(e.x, H.alto, e.w, 6);
+      ctx.fillStyle = gb; ctx.fillRect(e.x, ey, e.w, H.alto - ey);
+      ctx.fillStyle = HP.COLOR.contorno; ctx.fillRect(e.x, H.alto - 4, e.w, 4);
       ctx.textBaseline = 'middle';
       // plata: moneda dibujada + número (ícono + número, sin rótulo)
       D.moneda(ctx, H.plata, y, 20);

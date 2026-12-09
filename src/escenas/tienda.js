@@ -38,7 +38,7 @@
       d.limpiar();
       const cont = d.el('div', 'tienda' + (comprada ? ' sin-anim' : ''));
       const arriba = d.el('div', 'arriba', null, cont);
-      this.plataEl = d.plata(arriba, G.datos.plata, 44).querySelector('b');
+      this.plataEl = d.plata(arriba, G.datos.plata, 52).querySelector('b');
       const cinta = d.el('div', 'cinta chica', HP.t('tienda.titulo'), cont);
       Object.assign(cinta.style, { top: '18px', left: '50%', right: 'auto', padding: '0 70px 4px', transform: 'translateX(-50%)' });
 
@@ -49,7 +49,7 @@
         tarjeta.style.animationDelay = (i * 50) + 'ms';
         const fila = d.el('div', 'mejora-fila', null, tarjeta);
         const ic = d.el('div', 'mejora-icono', null, fila);
-        d.dibujo(70, 64, (ctx, w, h) => icono(ctx, k, w, h), ic);
+        d.dibujo(60, 56, (ctx, w, h) => icono(ctx, k, w, h), ic);
         const txt = d.el('div', 'mejora-texto', null, fila);
         d.el('h2', null, HP.t('mejora.' + k + '.nombre'), txt);
         const nv = d.el('div', 'niveles', null, txt);
@@ -63,8 +63,6 @@
         d.el('p', null, HP.t('mejora.' + k + '.' + (n + 1)), tarjeta);
         const compra = d.el('div', 'mejora-compra', null, tarjeta);
         const alcanza = G.datos.plata >= precio;
-        const p = d.plata(compra, precio, 34, 'precio');
-        if (!alcanza) p.querySelector('b').classList.add('falta');
         const b = d.boton(HP.t('boton.comprar'), () => {
           if (!HP.comprarMejora(k)) return;
           HP.audio.tocar('completa');
@@ -72,7 +70,9 @@
           if (this.plataEl && this.plataEl.animate && !HP.menosMov()) this.plataEl.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
         }, compra);
         b.classList.add('comprar');
-        if (!alcanza) b.disabled = true;
+        // el precio va dentro del botón: una sola cosa para mirar y tocar
+        const p = d.plata(b, precio, 48, 'precio');
+        if (!alcanza) { p.querySelector('b').classList.add('falta'); b.disabled = true; }
       });
 
       const bs = d.el('div', 'botones', null, cont);

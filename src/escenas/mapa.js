@@ -17,17 +17,34 @@
 
   // Fondo de los menús: la plaza del Local, desenfocada y con un velo cálido, más una viñeta [08-R14, R15].
   // Se arma una vez por tamaño (offscreen) y queda en caché.
+  // Plaza llenando un rectángulo. Si el rectángulo es más alto que la imagen (teléfono vertical), el toldo se dibuja
+  // a lo ancho, sin agrandarlo, y debajo va el resto de la plaza ampliado: así el toldo no queda gigante.
+  HP.dibujo.fondoPlaza = function (ctx, f, x, y, w, h) {
+    const iw = f.naturalWidth, ih = f.naturalHeight;
+    if (h / w <= (ih / iw) * 1.15) {
+      const k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+      return ctx.drawImage(f, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
+    const TOLDO = ih * 0.174, CIELO = ih * 0.15; // alto del toldo con las ondas; donde empieza el cielo
+    const k = w / iw, hT = TOLDO * k, y0 = y + CIELO * k;
+    const sh = ih - CIELO, kk = Math.max(w / iw, (y + h - y0) / sh), sw = w / kk;
+    ctx.drawImage(f, (iw - sw) / 2, CIELO, sw, sh, x, y0, w, sh * kk);
+    ctx.drawImage(f, 0, 0, iw, TOLDO, x, y, w, hT);
+  };
+
   let cacheFondo = null;
   HP.dibujo.fondoMenu = function (ctx, L) {
     const f = HP.sprite('fondo-local1');
-    const clave = L.w + 'x' + L.h + (f ? 'f' : '');
+    const e = HP.vista.ext || { x: 0, y: 0, w: L.w, h: L.h };
+    const clave = [e.x, e.y, e.w, e.h].map(Math.round).join('x') + (f ? 'f' : '');
     if (!cacheFondo || cacheFondo.clave !== clave) {
+      // se arma del tamaño de toda la pantalla (ext): la zona segura queda en el medio
+      L = { w: Math.round(e.w), h: Math.round(e.h) };
       const c = document.createElement('canvas'); c.width = L.w; c.height = L.h;
       const g = c.getContext('2d');
       if (f) {
-        const k = Math.max(L.w / f.naturalWidth, L.h / f.naturalHeight), w = f.naturalWidth * k, h = f.naturalHeight * k;
         g.filter = 'blur(3px) saturate(0.85)';
-        g.drawImage(f, (L.w - w) / 2 - 8, (L.h - h) / 2 - 8, w + 16, h + 16);
+        HP.dibujo.fondoPlaza(g, f, -8, -8, L.w + 16, L.h + 16);
         g.filter = 'none';
       } else { g.fillStyle = '#CFE8E0'; g.fillRect(0, 0, L.w, L.h); }
       g.fillStyle = 'rgba(255, 236, 200, 0.18)'; g.fillRect(0, 0, L.w, L.h);
@@ -36,7 +53,7 @@
       g.fillStyle = v; g.fillRect(0, 0, L.w, L.h);
       cacheFondo = { clave, c };
     }
-    ctx.drawImage(cacheFondo.c, 0, 0);
+    ctx.drawImage(cacheFondo.c, e.x, e.y);
   };
 
   // Posiciones de los 10 Días: camino en zigzag (5 por fila en horizontal, 3 en vertical)
@@ -60,7 +77,7 @@
       this.t = 0;
       const cont = d.el('div', 'mapa');
       const arriba = d.el('div', 'arriba', null, cont);
-      d.plata(arriba, G.datos.plata, 44);
+      d.plata(arriba, G.datos.plata, 52);
       d.el('div', 'espacio', null, arriba);
       if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba).classList.add('comprar');
 
@@ -153,7 +170,7 @@
 
       // Los otros Locales: carteles con candado y estrellas que piden
       const G = HP.guardado, n = HP.LOCALES - 1, horizontal = L.w > L.h;
-      const ancho = horizontal ? 200 : 126, alto = horizontal ? 92 : 96, gap = horizontal ? 24 : 10;
+      const ancho = horizontal ? 210 : 130, alto = horizontal ? 104 : 108, gap = horizontal ? 20 : 8;
       const total = n * ancho + (n - 1) * gap, x0 = (L.w - total) / 2, y = L.h - alto - (horizontal ? 18 : 40);
       for (let i = 0; i < n; i++) {
         const l = i + 2, x = x0 + i * (ancho + gap);
@@ -161,12 +178,12 @@
         Dd.rr(ctx, x, y, ancho, alto, 18);
         const gr = ctx.createLinearGradient(0, y, 0, y + alto); gr.addColorStop(0, '#C99A62'); gr.addColorStop(1, '#A87A47');
         ctx.fillStyle = gr; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-        Dd.texto(ctx, HP.t('mapa.local', { numero: l }), x + ancho / 2, y + 26, horizontal ? 26 : 22, { alinear: 'center' });
+        Dd.texto(ctx, HP.t('mapa.local', { numero: l }), x + ancho / 2, y + 28, 30, { alinear: 'center' }); // 09-R3
         const abierto = G.localAbierto(l);
-        Dd.candado(ctx, x + ancho / 2 - (abierto ? 0 : 30), y + 64, 30);
+        Dd.candado(ctx, x + ancho / 2 - (abierto ? 0 : 34), y + 72, 40);
         if (!abierto) {
-          ctx.fillStyle = '#FFC93C'; Dd.estrella(ctx, x + ancho / 2 + 6, y + 64, 13); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-          Dd.texto(ctx, String(G.estrellasParaAbrir(l)), x + ancho / 2 + 24, y + 64, 26);
+          ctx.fillStyle = '#FFC93C'; Dd.estrella(ctx, x + ancho / 2 + 10, y + 72, 18); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+          Dd.texto(ctx, String(G.estrellasParaAbrir(l)), x + ancho / 2 + 34, y + 72, 32);
         }
       }
     },
