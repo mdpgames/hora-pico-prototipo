@@ -1,0 +1,129 @@
+/* Nunito (licencia SIL OFL 1.1, fuentes/OFL.txt), local para que ande sin conexión [ARTE-Y-SONIDO §1] */
+@font-face {
+  font-family: "Nunito";
+  src: url("fuentes/Nunito.ttf") format("truetype");
+  font-weight: 200 1000;
+  font-display: block;
+}
+
+:root {
+  --fondo-marco: #2B1D14;
+  --panel: #FFFDF7;
+  --texto: #2B1D14;
+  --accion: #E8602C;      /* color de acción (lo cambia la marca) */
+  --accion-borde: #9E3A14;
+  --borde: #3B2418;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--fondo-marco);
+  font-family: "Nunito", "Baloo 2", "Trebuchet MS", "Segoe UI", sans-serif;
+  color: var(--texto);
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#marco { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+#lienzo { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; touch-action: none; display: block; }
+#ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+/* Paneles informativos: planos, sin sombra, sin cursor de mano */
+.capa {
+  position: absolute; inset: 0;
+  background: rgba(43, 29, 20, 0.55);
+  display: flex; align-items: center; justify-content: center;
+}
+.panel {
+  background: var(--panel); border-radius: 28px; padding: 36px 48px;
+  min-width: 520px; text-align: center;
+}
+.panel h1 { margin: 0 0 20px; font-size: 44px; line-height: 1.2; }
+.panel p  { margin: 8px 0; font-size: 26px; line-height: 1.5; }
+.fila-datos { display: flex; gap: 40px; justify-content: center; margin: 16px 0 28px; }
+.dato { font-size: 26px; }
+.dato b { display: block; font-size: 44px; }
+.botones { display: flex; gap: 20px; justify-content: center; }
+
+/* Botones de verdad: relieve, borde, color de acción, reaccionan */
+.boton {
+  font: inherit; font-weight: 800; font-size: 30px; letter-spacing: 0.5px;
+  min-width: 200px; min-height: 80px; padding: 0 32px;
+  color: #fff; background: var(--accion);
+  border: 4px solid var(--accion-borde); border-radius: 22px;
+  box-shadow: 0 6px 0 var(--accion-borde);
+  cursor: pointer; touch-action: manipulation;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+.boton:hover { filter: brightness(1.06); }
+.boton:active, .boton.apretado { transform: translateY(4px) scale(1.03, 0.94); box-shadow: 0 2px 0 var(--accion-borde); }
+.boton.secundario { background: #FFF6E5; color: var(--texto); border-color: var(--borde); box-shadow: 0 6px 0 var(--borde); }
+
+#girar { display: none; position: fixed; inset: 0; background: var(--fondo-marco); align-items: center; justify-content: center; }
+#girar.visible { display: flex; }
+#girar .telefono {
+  width: 90px; height: 160px; border: 8px solid #FFF6E5; border-radius: 18px;
+  animation: girar 1.6s ease-in-out infinite;
+}
+@keyframes girar { 0%, 20% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* Panel de debug */
+#debug {
+  position: fixed; right: 0; top: 0; bottom: 0; width: 260px; overflow-y: auto;
+  background: rgba(20, 14, 10, 0.92); color: #eee; font: 13px/1.4 Consolas, monospace;
+  padding: 10px; z-index: 10;
+}
+#debug.chico { width: 34px; overflow: hidden; }
+#debug h3 { margin: 10px 0 4px; font-size: 13px; color: #ffc93c; }
+#debug button { font: 12px Consolas, monospace; margin: 2px; padding: 4px 6px; cursor: pointer; }
+#debug button.on { background: #1F9E89; color: #fff; }
+#debug .estado { white-space: pre; font-size: 11px; color: #bbb; }
+
+@media (prefers-reduced-motion: reduce) {
+  #girar .telefono { animation: none; }
+  .boton { transition: none; }
+}
+
+/* ---- F3: Portada, Mapa, Previa, Resultado ---- */
+.boton.grande { min-width: 280px; min-height: 88px; font-size: 38px; }
+.dibujito { display: block; }
+.dato { display: flex; align-items: center; gap: 8px; font-size: 26px; }
+.dato b { display: inline; font-size: 36px; }
+.dato.chico b { font-size: 28px; }
+/* informativo: sin forma de botón */
+.aviso { font-size: 22px; margin: 6px 0; color: #5A3A22; }
+
+.portada { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.titulo-juego { font-size: 96px; margin: 0; color: var(--texto); letter-spacing: 1px; }
+.marca { font-size: 28px; margin: 0 0 20px; }
+
+.mapa { position: absolute; inset: 0; padding: 20px 28px; overflow-y: auto; }
+.mapa-arriba { display: flex; justify-content: flex-start; margin-bottom: 12px; }
+.mapa-arriba .dato { background: var(--panel); border-radius: 18px; padding: 6px 18px; }
+.locales { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.local { background: var(--panel); border-radius: 24px; padding: 14px 18px; }
+.local h2 { margin: 0 0 10px; font-size: 26px; }
+.local.cerrado { opacity: 0.75; }
+.local-candado { display: flex; align-items: center; gap: 14px; }
+.dias { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 8px; }
+.dia-celda { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 84px; }
+.boton.boton-dia { min-width: 64px; min-height: 64px; width: 64px; padding: 0; font-size: 28px; border-radius: 50%; }
+.boton.boton-dia.nuevo { animation: latido 1.2s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+.dia-cerrado { opacity: 0.6; }
+
+.panel.previa, .panel.resultado { max-width: 900px; text-align: left; }
+.previa-fila { display: flex; gap: 24px; align-items: flex-start; margin-bottom: 18px; }
+.previa-texto h1 { margin: 0 0 6px; }
+.previa-texto p { margin: 6px 0 10px; }
+.marcas { display: flex; gap: 18px; margin: 10px 0; flex-wrap: wrap; }
+.marca { display: flex; align-items: center; gap: 6px; font-size: 24px; }
+.marca span { display: flex; align-items: center; gap: 4px; }
+.estrellas { display: flex; gap: 6px; margin: 8px 0; }
+.estrella-res.pop { animation: popEstrella 320ms cubic-bezier(.3,1.6,.5,1); }
+@keyframes popEstrella { 0% { transform: scale(0.3); } 100% { transform: scale(1); } }
+.manana { display: flex; align-items: center; gap: 10px; font-size: 24px; margin-top: 8px; }
+.resultado .fila-datos { justify-content: flex-start; gap: 26px; margin: 10px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .boton.boton-dia.nuevo, .estrella-res.pop { animation: none; }
+}

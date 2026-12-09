@@ -1,0 +1,852 @@
+// Escena del Día: clientes, cocina, Bandejas, entrega, cobro, Meta y fin del Día.
+// entrar({ local, dia }) juega un Día de datos/niveles.js; entrar({ prueba: true }) juega CFG.diaPrueba.
+(function (HP) {
+  'use strict';
+
+  const U = HP.util;
+  HP.escenas = HP.escenas || {};
+
+  // Normaliza un Día de niveles.js o el Día de prueba a un solo formato.
+  function armarReglas(datos) {
+    if (datos && datos.prueba) {
+      const p = HP.CFG.diaPrueba;
+      return Object.assign({ local: 0, numero: 0, fin: 'reloj', primeros: [], variacion: p.llegada.variacion, fiesta: false, novedad: null },
+        p, { llegada: p.llegada.tramos, primero: p.llegada.primero });
+    }
+    return HP.datosDia(datos.local, datos.dia);
+  }
+
+  const dia = {
+    activo: false,
+    simulando: false,
+
+    entrar(datos) {
+      datos = datos || { local: 1, dia: 1 };
+      this.datosEntrada = datos;
+      const CFG = HP.CFG, L = HP.L(), E = HP.Estaciones;
+      const R = this.reglas = armarReglas(datos);
+      this.azar = U.azar(R.semilla + (this.simulando ? Math.floor(Math.random() * 1e6) : 0));
+
+      // Ayuda dinámica: 2 derrotas seguidas → más paciencia y menos clientes (y se avisa en la Previa)
+      const derrotas = R.local ? HP.guardado.derrotas(R.local, R.numero) : 0;
+      this.ayudado = !this.simulando && derrotas >= CFG.ayuda.derrotasParaAyudar;
+      this.factorPaciencia = 1 + (this.ayudado ? Math.min(CFG.ayuda.pacienciaExtra, CFG.ayuda.topePacienciaTotal) : 0);
+      this.factorClientes = this.ayudado ? 1 - CFG.ayuda.menosClientes : 1;
+      this.regalo = !this.simulando && HP.guardado.datos.regaloPendiente;
+
+      this.reloj = 0;
+      this.duracion = R.reloj || 0;
+      this.plata = 0; this.plataVista = 0;
+      this.servidos = 0; this.perdidos = 0; this.quemados = 0;
+      this.textos = [];
+      this.seleccion = null;
+      this.pausado = false; this.recordatorio = null;
+      this.cerrado = false; this.terminado = false;
+      this.siguienteId = 1;
+      this.racha = 0; this.rachaMax = 0; this.perfectos = 0;
+      this.hudPlata = { pop: 1 }; this.hudRacha = { pop: 1, alfa: 1 }; this.hudMeta = { brillo: 0 };
+      this.avisado20 = false; this.estrellasLogradas = 0;
+      HP.tweens.limpiar();
+      HP.particulas.limpiar();
+      HP.ayuda.reiniciar(this);
+
+      // Puestos y Bandejas
+      const n = (HP.DBG.puestos && datos.prueba) ? HP.DBG.puestos : R.puestos;
+      const P = L.puestos, ancho = Math.min(P.ancho, P.area / n);
+      this.puestos = [];
+      for (let i = 0; i < n; i++) {
+        const cx = P.centroX + (i - (n - 1) / 2) * ancho;
+        const bw = Math.min(L.bandeja.w, ancho - 20);
+        const b = new HP.Bandeja(i, { x: cx - bw / 2, y: L.bandeja.y, w: bw, h: L.bandeja.h });
+        this.puestos.push({ cx, cliente: null, bandeja: b });
+      }
+      this.fila = [];
+      this.clientes = [];
+
+      // Estaciones: solo las del Día (lo que no está, no se dibuja)
+      const C = CFG.estaciones;
+      this.estaciones = {
+        heladera: new E.Heladera(L.heladera),
+        plancha: new E.Coccion('plancha', L.plancha, C.plancha, C.plancha.lugares, 'medallon'),
+        freidora: new E.Coccion('freidora', L.freidora, C.freidora, C.freidora.canastas, 'papas'),
+        bebidas: new E.Bebidas(L.bebidas, C.bebidas),
+        calentador: new E.Calentador(L.calentador, C.calentador),
+        tacho: new E.Tacho(L.tacho),
+      };
+      for (const k in this.estaciones) this.estaciones[k].activa = k === 'heladera'
+        ? (R.estaciones.includes('plancha') || R.estaciones.includes('freidora'))
+        : R.estaciones.includes(k);
+
+      this.programa = this.armarPrograma();
+      this.totalClientes = this.programa.length;
+      this.calcularMeta();
+      this.activo = true;
+      if (!this.simulando) {
+        HP.dom.limpiar();
+        this.armarHud();
+        HP.audio.tocar(R.fiesta ? 'fiesta' : 'abrimos');
+        if (R.fiesta) HP.particulas.confeti(HP.L().w / 2, 200, 20);
+      }
+    },
+
+    salir() { this.activo = false; HP.dom.limpiar(); },
+
+    activa(k) { return this.estaciones[k] && this.estaciones[k].activa !== false; },
+
+    // ---- Programa de llegadas (con semilla: el mismo Día siempre trae lo mismo)
+    armarPrograma() {
+      const R = this.reglas, az = this.azar, lista = [];
+      const nuevoPedido = (i) => {
+        if (R.primeros[i]) return R.primeros[i].slice();
+        const n = az.entero(R.itemsPorPedido[0], R.itemsPorPedido[1]);
+        const menu = R.menu.slice(), pedido = [];
+        for (let k = 0; k < n && menu.length; k++) pedido.push(menu.splice(Math.floor(az() * menu.length), 1)[0]);
+        return pedido;
+      };
+      const paciencia = R.paciencia_s ? R.paciencia_s * this.factorPaciencia : null;
+      // El primer cliente de cada Día del Local 1 nunca se va [07-R4]
+      const nuncaSeVa = (i) => i === 0 && (R.local === 1 || R.local === 0);
+      let t = R.primero != null ? R.primero : 1.0;
+      if (R.reloj) {
+        while (t < this.duracion - 8) {
+          lista.push({ t, pedido: nuevoPedido(lista.length), paciencia_s: paciencia, nuncaSeVa: nuncaSeVa(lista.length) });
+          const frac = t / this.duracion;
+          const tramo = R.llegada.find(tr => frac <= tr[0]) || R.llegada[R.llegada.length - 1];
+          t += tramo[1] / this.factorClientes * (1 + (az() * 2 - 1) * R.variacion);
+        }
+      } else {
+        const total = Math.max(1, Math.round(R.clientes * this.factorClientes));
+        for (let i = 0; i < total; i++) {
+          lista.push({ t, pedido: nuevoPedido(i), paciencia_s: paciencia, nuncaSeVa: nuncaSeVa(i) });
+          t += R.llegada * (1 + (az() * 2 - 1) * R.variacion);
+        }
+      }
+      return lista;
+    },
+
+    // Meta (DISENO §8): marcas sobre el ingreso esperado del Día
+    calcularMeta() {
+      const R = this.reglas, M = HP.CFG.meta;
+      if (!R.meta) { this.meta = null; return; }
+      let esperado = 0;
+      this.programa.forEach(c => {
+        const precio = c.pedido.reduce((s, p) => s + this.precio(p), 0);
+        esperado += precio * M.exito * (1 + M.propinaMedia) * (R.perfectoActivo ? 1 + M.extraPerfecto : 1) * (R.rachaActiva ? 1 + M.extraRacha : 1);
+      });
+      this.meta = { esperado, marcas: M.marcas.map(f => Math.round(esperado * f)) };
+    },
+
+    precio(producto) {
+      const R = this.reglas;
+      return HP.CFG.precios[producto] * Math.pow(1 + HP.CFG.preciosSubaPorLocal, Math.max(0, (R.local || 1) - 1));
+    },
+
+    estrellas() {
+      if (!this.meta) return 0;
+      return this.meta.marcas.filter(m => this.plata >= m).length;
+    },
+
+    clientesQueFaltan() {
+      const R = this.reglas;
+      if (R.fin === 'atender') return Math.max(0, this.totalClientes - this.servidos);
+      if (R.fin === 'pasar') return Math.max(0, this.totalClientes - this.servidos - this.perdidos);
+      return this.programa.length + this.fila.length + this.puestos.filter(p => p.cliente).length;
+    },
+
+    // ---- Bucle
+    actualizar(dt) {
+      if (this.pausado || this.terminado || this.recordatorio) return;
+      dt *= HP.DBG.tiempo;
+      this.reloj += dt;
+      const R = this.reglas;
+
+      if (R.reloj) {
+        if (!this.avisado20 && this.duracion - this.reloj <= 20) { this.avisado20 = true; HP.audio.tocar('quedan20'); }
+        if (!this.cerrado && this.reloj >= this.duracion) { this.cerrado = true; this.programa.length = 0; HP.audio.tocar('cierre'); }
+      }
+      while (!this.cerrado && this.programa.length && this.programa[0].t <= this.reloj) this.llegaCliente(this.programa.shift());
+
+      for (const k in this.estaciones) if (this.activa(k)) this.estaciones[k].actualizar(dt, this);
+      this.clientes.slice().forEach(c => c.actualizar(dt, this));
+
+      this.plataVista = Math.min(this.plata, this.plataVista + Math.max(1, (this.plata - this.plataVista) * dt * 8));
+      this.textos.forEach(t => (t.vida -= dt));
+      this.textos = this.textos.filter(t => t.vida > 0);
+      for (const it of this.todosLosItems()) if (it.sacudir > 0) it.sacudir -= dt * 1000;
+      this.estaciones.heladera.compartimentos.forEach(c => { if (c.sacudir > 0) c.sacudir -= dt * 1000; });
+      this.puestos.forEach(p => { if (p.bandeja.sacudir > 0) p.bandeja.sacudir -= dt * 1000; });
+      HP.particulas.actualizar(dt);
+      HP.ayuda.actualizar(this, dt);
+
+      // Fin del Día
+      if (R.fin === 'reloj' && this.cerrado && this.clientes.length === 0) this.terminar();
+      if (R.fin !== 'reloj' && this.clientesQueFaltan() === 0 && this.clientes.every(c => c.estado === 'saliendo')) this.terminar();
+      if (!this.simulando) this.refrescarHud();
+    },
+
+    todosLosItems() {
+      const out = [];
+      for (const k in this.estaciones) (this.estaciones[k].lugares || []).forEach(l => l.item && out.push(l.item));
+      this.puestos.forEach(p => out.push(...p.bandeja.items));
+      return out;
+    },
+
+    // ---- Clientes
+    llegaCliente(datos) {
+      const L = HP.L();
+      if (this.reglas.paciencia_s == null) datos.paciencia_s = 9999;
+      const c = new HP.Cliente(this.siguienteId++, datos, this.azar);
+      this.clientes.push(c);
+      HP.audio.tocar('llega');
+      c.x = -70; c.piesY = L.pies; c.esc = 0.72;
+      const libre = this.puestos.find(p => !p.cliente);
+      if (libre) this.sentar(c, libre);
+      else { this.fila.push(c); c.estado = 'fila'; this.acomodarFila(); }
+    },
+
+    sentar(c, puesto) {
+      puesto.cliente = c;
+      c.estado = 'puesto';
+      c.puesto = this.puestos.indexOf(puesto);
+      c.pidio = false;
+      c.tPedir = 0.6;
+      HP.tweens.agregar(c, { x: puesto.cx, piesY: HP.L().pies, esc: 1 }, 520, HP.ease.entradaSalida);
+    },
+
+    acomodarFila() {
+      const F = HP.L().fila;
+      const paso = Math.min(48, (F.w - 30) / Math.max(1, this.fila.length - 1));
+      this.fila.forEach((c, i) => {
+        HP.tweens.agregar(c, { x: F.x + F.w - 40 - i * paso, piesY: HP.L().pies, esc: 0.72 }, 400, HP.ease.salida);
+      });
+    },
+
+    liberarPuesto(puesto) {
+      puesto.cliente = null;
+      // lo que quedó en la Bandeja vuelve al Calentador si hay lugar; si no, se pierde sin costo
+      puesto.bandeja.vaciar().forEach(it => this.alCalentador(it) || this.desvanecer(it));
+      if (this.fila.length) {
+        const sig = this.fila.shift();
+        this.sentar(sig, puesto);
+        this.acomodarFila();
+      }
+    },
+
+    pacienciaCongelada(c) {
+      return HP.DBG.pacienciaInfinita || this.reglas.paciencia_s == null || (c.estado === 'puesto' && !c.pidio) || c.feliz > 0;
+    },
+
+    clienteSeVa(c) {
+      if (c.nuncaSeVa) { c.paciencia = 0.1; return; } // el primer cliente del Día espera siempre
+      this.perdidos++;
+      HP.audio.tocar('seVa');
+      this.cortarRacha();
+      this.irse(c, false);
+    },
+
+    irse(c, contento) {
+      const i = this.fila.indexOf(c);
+      if (i >= 0) { this.fila.splice(i, 1); this.acomodarFila(); }
+      const puesto = this.puestos.find(p => p.cliente === c);
+      c.estado = 'saliendo';
+      if (puesto) this.liberarPuesto(puesto);
+      const salida = () => HP.tweens.agregar(c, { x: HP.L().salidaX, alfa: contento ? 1 : 0.6 }, 900, HP.ease.entradaSalida, () => {
+        this.clientes = this.clientes.filter(o => o !== c);
+      });
+      if (contento && !HP.menosMov()) {
+        // anticipación: se agacha y después salta [05 §4.2]
+        HP.tweens.agregar(c, { salto: 34 }, 160, HP.ease.salida, () => HP.tweens.agregar(c, { salto: 0 }, 200, HP.ease.rebote, salida));
+      } else salida();
+    },
+
+    // ---- Destino de lo listo
+    bandejaPara(producto) {
+      let mejor = null;
+      this.puestos.forEach(p => {
+        const c = p.cliente;
+        if (!c || c.estado !== 'puesto' || !p.bandeja.falta(producto, c)) return;
+        if (!mejor || c.paciencia < mejor.cliente.paciencia) mejor = p;
+      });
+      return mejor;
+    },
+
+    alBandeja(item, puesto) {
+      const destino = puesto.bandeja.poner(item, puesto.cliente);
+      if (!destino) return false;
+      const completa = puesto.bandeja.completa(puesto.cliente);
+      this.vuelo(item, destino, () => {
+        if (completa && puesto.bandeja.completa(puesto.cliente)) {
+          HP.audio.tocar('completa');
+          const r = puesto.bandeja.rect;
+          HP.particulas.anillo(r.x + r.w / 2, r.y + r.h / 2, '#FFD84A', 90);
+        }
+      });
+      return true;
+    },
+
+    alCalentador(item) {
+      const cal = this.estaciones.calentador;
+      if (!this.activa('calentador') || item.estado !== 'listo') return false;
+      const l = cal.libre();
+      if (!l) return false;
+      l.item = item;
+      const c = U.centro(l);
+      this.vuelo(item, { x: c.x, y: c.y + 8 });
+      return true;
+    },
+
+    vuelo(item, destino, alLlegar) {
+      HP.audio.tocar('pop');
+      HP.juice.volar(item, destino, 300, () => { HP.audio.tocar('tunc'); if (alLlegar) alLlegar(); });
+    },
+
+    desvanecer(item) { item.alfa = 0; },
+
+    // La Máquina de bebidas terminó de llenar: en Modo A el vaso vuela solo.
+    bebidaLista(est, lugar) {
+      if (HP.DBG.modoDestino !== 'A') return;
+      const it = lugar.item;
+      const quitar = () => { if (lugar.item === it) lugar.item = null; };
+      quitar.desde = 'bebidas';
+      const p = this.bandejaPara('agua');
+      if (p) { quitar(); this.alBandeja(it, p); }
+      else if (this.activa('calentador') && this.estaciones.calentador.libre()) { quitar(); this.alCalentador(it); }
+      // si nadie lo pide, queda en la Máquina hasta que alguien lo pida o se toque
+    },
+
+    // Envía lo listo: a la Bandeja que lo necesita (la de menos paciencia), o al Calentador.
+    enviar(item, quitar) {
+      if (item.estado === 'quemado') return this.tirar(item, quitar);
+      const p = this.bandejaPara(item.producto);
+      if (p) { quitar(); this.alBandeja(item, p); this.fallos = 0; return true; }
+      if (quitar.desde !== 'calentador' && this.activa('calentador') && this.estaciones.calentador.libre()) {
+        quitar(); this.alCalentador(item); return true;
+      }
+      this.fallo(item);
+      return false;
+    },
+
+    // Toque que no sirve: sacudón y sonido, sin costo [07-R18]. Dos seguidos → aparece la mano.
+    fallo(obj) {
+      if (obj) obj.sacudir = 260;
+      HP.audio.tocar('no');
+      this.fallos++;
+    },
+
+    tirar(item, quitar) {
+      const t = this.estaciones.tacho;
+      quitar();
+      this.quemados++;
+      const r = t.rect;
+      HP.audio.tocar('tacho');
+      this.cortarRacha();
+      HP.tweens.agregar(t, { tapa: 1 }, 120, HP.ease.salida);
+      HP.tweens.agregar(item, { x: r.x + r.w / 2, y: r.y + 40, esc: 0.3, alfa: 0.2 }, 320, HP.ease.entradaSalida, () => {
+        HP.tweens.agregar(t, { tapa: 0 }, 200, HP.ease.rebote);
+        this.tirados = (this.tirados || []).filter(x => x !== item);
+      });
+      this.tirados = (this.tirados || []).concat(item);
+      return true;
+    },
+
+    entregar(puesto) {
+      const c = puesto.cliente, b = puesto.bandeja;
+      if (!c || !b.completa(c)) return false;
+      const CFG = HP.CFG, R = this.reglas;
+      const precio = c.pedido.reduce((s, p) => s + this.precio(p), 0);
+      const tipo = CFG.tipos[c.tipo] || CFG.tipos.vecino;
+      let propina = precio * CFG.propina.max * (c.corazones / CFG.paciencia.corazones) * tipo.propina;
+      if (this.regalo && propina > 0) { propina *= 2; this.regalo = false; HP.guardado.datos.regaloPendiente = false; HP.guardado.guardar(); }
+      const bonoPerfecto = R.perfectoActivo
+        ? b.items.filter(i => i.perfecto).reduce((s, i) => s + this.precio(c.pedido[i.hueco]) * CFG.perfecto.bono, 0) : 0;
+      // La Racha que ya traías multiplica este pedido; después sube 1 (decisión propia: el primero no tiene bono).
+      const rachaMult = R.rachaActiva ? 1 + CFG.racha.paso * Math.min(this.racha, CFG.racha.tope) : 1;
+      const cobro = Math.round((precio + propina + bonoPerfecto) * rachaMult);
+      const todoPerfecto = R.perfectoActivo && b.items.every(i => i.perfecto);
+
+      if (R.rachaActiva) {
+        this.racha++;
+        this.rachaMax = Math.max(this.rachaMax, this.racha);
+        this.hudRacha.alfa = 1;
+        HP.juice.pop(this.hudRacha, 1.4);
+      }
+      // "tun-tin" que sube 1 semitono por cada entrega seguida, tope una octava [06-R5,R6]
+      HP.audio.tocar('servir', { tono: R.rachaActiva ? Math.pow(1.06, Math.min(Math.max(0, this.racha - 1), 12)) : 1 });
+      HP.audio.tocar('feliz');
+      const cx = puesto.cx, cy = b.rect.y + b.rect.h / 2;
+      if (todoPerfecto) {
+        HP.audio.tocar('perfecto');
+        HP.particulas.confeti(cx, cy - 20, 14);
+        this.texto('Perfecto', cx, cy - 150, '#FFD84A', 1.2);
+      }
+      this.ganar(cobro, { x: cx, y: b.rect.y - 10 }, propina >= precio * 0.2);
+      this.servidos++;
+      this.fallos = 0;
+      c.feliz = 1200;
+      b.vaciar();
+      this.irse(c, true);
+      return true;
+    },
+
+    // Suma plata: el número sale del pedido y las monedas vuelan al contador, que hace "pop" al recibirlas.
+    ganar(n, desde, conPropina) {
+      const antes = this.estrellas();
+      this.plata += n;
+      const L = HP.L();
+      const p = desde || { x: 120, y: 40 };
+      this.texto('+' + n, p.x, p.y, '#FFD84A', 1.1);
+      const monedas = Math.max(1, Math.min(8, Math.ceil(n / 4)));
+      for (let i = 0; i < monedas; i++) {
+        HP.particulas.moneda(p.x + (Math.random() - 0.5) * 40, p.y, { x: L.hud.plata, y: L.hud.fila }, i * 0.05, () => {
+          HP.juice.pop(this.hudPlata, 1.2);
+          HP.audio.tocar(i === 0 ? 'cobrar' : 'contador');
+          if (i === 0 && conPropina) HP.audio.tocar('propina');
+        });
+      }
+      // Cada marca de la Meta que se pasa: sonido creciente; la primera, banda dorada + confeti sin pausar [DISENO §8]
+      const ahora = this.estrellas();
+      for (let e = antes + 1; e <= ahora; e++) {
+        HP.audio.tocar('estrella', { tono: Math.pow(2, [0, 4, 7][e - 1] / 12) });
+        this.hudMeta.brillo = 1;
+        HP.tweens.agregar(this.hudMeta, { brillo: 0 }, 1500, HP.ease.salida);
+        if (e === 1) {
+          const m = L.hud.meta;
+          HP.particulas.confeti(m.x + m.w / 2, (m.y || L.hud.fila) + 20, 16);
+        }
+      }
+    },
+
+    texto(txt, x, y, color, vida) {
+      if (this.simulando) return;
+      const t = { texto: txt, x, y, vida: vida || 1, color: color || '#FFD84A', esc: 0.6 };
+      this.textos.push(t);
+      HP.tweens.agregar(t, { y: y - 40, esc: 1 }, 400, HP.ease.rebote);
+    },
+
+    cortarRacha() {
+      if (!this.reglas.rachaActiva || this.racha === 0) return;
+      if (this.racha >= 2) HP.audio.tocar('rachaCorta');
+      this.racha = 0;
+      HP.tweens.agregar(this.hudRacha, { alfa: 0 }, 400, HP.ease.salida);
+    },
+
+    perfectoHecho(item) {
+      item.perfecto = true;
+      this.perfectos++;
+      HP.audio.tocar('perfecto');
+      HP.particulas.anillo(item.x, item.y, '#FFD84A', 50);
+      for (let i = 0; i < 4; i++) HP.particulas.estrellita(item.x, item.y);
+      this.texto('Perfecto', item.x, item.y - 60, '#FFD84A', 0.9);
+    },
+
+    // ---- Entrada
+    alPresionar(p) {
+      if (this.recordatorio) { this.cerrarRecordatorio(); return; }
+      if (this.pausado || this.terminado) return;
+      this.tSinToque = 0;
+      this.mano = null;
+      const inf = r => U.inflar(r, HP.CFG.toque.inflar);
+      const E = this.estaciones, L = HP.L();
+      const modoB = HP.DBG.modoDestino === 'B';
+
+      // 0) HUD: contador de clientes o barra de Meta → recordatorio del objetivo [07-R9]
+      if (p.y < L.hud.alto) {
+        const z = this.zonaObjetivo();
+        if (z && U.dentro(p, z)) { this.abrirRecordatorio(); return; }
+      }
+
+      // 1) Bandejas y clientes en Puesto: entregar (o, en Modo B, destino de lo elegido)
+      for (const pu of this.puestos) {
+        const c = pu.cliente;
+        const zc = L.zonaCliente;
+        const zonaCliente = c && c.estado === 'puesto' ? { x: pu.cx - 90, y: zc.y, w: 180, h: zc.h } : null;
+        if (U.dentro(p, inf(pu.bandeja.rect)) || (zonaCliente && U.dentro(p, zonaCliente))) {
+          if (modoB && this.seleccion) {
+            const s = this.seleccion;
+            if (c && pu.bandeja.falta(s.item.producto, c)) { s.quitar(); this.alBandeja(s.item, pu); this.soltarSeleccion(); }
+            else this.fallo(s.item);
+            return;
+          }
+          if (!this.entregar(pu)) {
+            pu.bandeja.sacudir = 200;
+            HP.audio.tocar('toque');
+            if (c && c.pidio) this.fallos++;
+          }
+          return;
+        }
+      }
+
+      // 2) Lugares con item en Plancha, Freidora, Máquina de bebidas y Calentador
+      for (const k of ['plancha', 'freidora', 'bebidas', 'calentador']) {
+        if (!this.activa(k)) continue;
+        const est = E[k];
+        for (const l of est.lugares) {
+          if (!U.dentro(p, inf(l))) continue;
+          if (l.item) {
+            const it = l.item;
+            if (it.estado === 'crudo') {
+              if (k === 'bebidas' && est.tocarVaso(l, this)) { this.perfectoHecho(it); return; }
+              it.sacudir = 160; HP.audio.tocar('toque'); return; // todavía se cocina
+            }
+            if ((k === 'plancha' || k === 'freidora') && it.estado === 'listo' && est.enPerfecto(l, this)) this.perfectoHecho(it);
+            const quitar = () => { if (l.item === it) l.item = null; };
+            quitar.desde = k;
+            if (it.estado === 'quemado') { this.tirar(it, quitar); return; }
+            if (modoB) { this.elegir(it, quitar); return; }
+            this.enviar(it, quitar);
+            return;
+          }
+          if (k === 'bebidas') { est.empezar(l); return; }
+          if (k === 'calentador' && modoB && this.seleccion) {
+            const s = this.seleccion;
+            if (s.quitar.desde !== 'calentador') { s.quitar(); this.alCalentador(s.item); }
+            this.soltarSeleccion();
+            return;
+          }
+        }
+      }
+
+      // 3) Canilla de agua
+      if (this.activa('bebidas') && U.dentro(p, inf(E.bebidas.canilla))) {
+        const l = E.bebidas.libre();
+        if (l) E.bebidas.empezar(l);
+        else {
+          const it = E.bebidas.lugares[0].item;
+          if (it.estado === 'crudo' && E.bebidas.tocarVaso(E.bebidas.lugares[0], this)) { this.perfectoHecho(it); return; }
+          this.fallo(it);
+        }
+        return;
+      }
+
+      // 4) Heladera: medallón → Plancha, papas → Freidora
+      if (this.activa('heladera')) {
+        for (const comp of E.heladera.compartimentos) {
+          if (!U.dentro(p, inf(comp))) continue;
+          if (!this.activa(comp.destino)) return;
+          const destino = E[comp.destino];
+          const l = destino.libre();
+          if (l) {
+            const it = destino.empezar(l);
+            const c0 = U.centro(comp), c1 = U.centro(l);
+            it.x = c0.x; it.y = c0.y;
+            HP.juice.volar(it, c1, 220);
+          } else this.fallo(comp); // no hay lugar
+          return;
+        }
+      }
+
+      // 5) Tacho (Modo B: tirar lo elegido)
+      if (modoB && this.seleccion && this.activa('tacho') && U.dentro(p, inf(E.tacho.rect))) {
+        const s = this.seleccion;
+        s.item.estado = 'quemado';
+        this.tirar(s.item, s.quitar);
+        this.soltarSeleccion();
+        return;
+      }
+
+      if (this.seleccion) this.soltarSeleccion();
+    },
+
+    elegir(item, quitar) {
+      if (this.seleccion && this.seleccion.item === item) { this.soltarSeleccion(); return; }
+      this.seleccion = { item, quitar };
+      HP.audio.tocar('pop');
+      HP.juice.aplastar(item, 0.9, 1.1, 100);
+    },
+    soltarSeleccion() { this.seleccion = null; },
+
+    // ---- Recordatorio del objetivo (se cierra con un toque; el Día espera)
+    zonaObjetivo() {
+      const L = HP.L(), H = L.hud;
+      if (this.meta) return { x: H.meta.x - 10, y: (H.meta.y || H.fila) - 30, w: H.meta.w + 20, h: 60 };
+      if (!this.reglas.reloj) return { x: H.faltan - 30, y: 0, w: 140, h: H.alto };
+      return null;
+    },
+    abrirRecordatorio() {
+      if (this.simulando) return;
+      HP.audio.tocar('toque');
+      const d = HP.dom;
+      const capa = d.capa();
+      capa.addEventListener('pointerdown', () => this.cerrarRecordatorio());
+      const panel = d.el('div', 'panel', null, capa);
+      const txt = this.meta
+        ? HP.t('objetivo.meta', { cantidad: this.meta.marcas[0] })
+        : HP.t('objetivo.atender', { cantidad: this.clientesQueFaltan() });
+      d.el('p', null, txt, panel);
+      if (this.meta) panel.appendChild(HP.dom.marcasMeta(this.meta.marcas));
+      this.recordatorio = capa;
+    },
+    cerrarRecordatorio() {
+      if (this.recordatorio) { this.recordatorio.remove(); this.recordatorio = null; }
+    },
+
+    // ---- Fin
+    terminar() {
+      if (this.terminado) return;
+      this.terminado = true;
+      const R = this.reglas;
+      const estrellas = this.estrellas();
+      const paso = !R.meta || estrellas >= 1;
+      const datos = {
+        local: R.local, numero: R.numero, prueba: !R.local,
+        plata: this.plata, servidos: this.servidos, perdidos: this.perdidos,
+        rachaMax: this.rachaMax, perfectos: this.perfectos, quemados: this.quemados,
+        rachaActiva: R.rachaActiva, meta: this.meta, estrellas, paso,
+        falta: this.meta ? Math.max(0, this.meta.marcas[0] - this.plata) : 0,
+        ayudas: this.manoMostradas || 0,
+      };
+      this.resultadoDatos = datos;
+      if (this.simulando) return;
+      if (R.local) Object.assign(datos, HP.guardado.registrarDia(R.local, R.numero, this.plata, estrellas, paso, R.meta));
+      setTimeout(() => HP.cambiarEscena('resultado', datos), 500);
+    },
+
+    pausar(si) {
+      if (this.terminado) return;
+      this.pausado = si;
+      const d = HP.dom;
+      if (si) {
+        this.cerrarRecordatorio();
+        this.capaPausa = d.capa();
+        const panel = d.el('div', 'panel', null, this.capaPausa);
+        d.el('h1', null, HP.t('pausa.titulo'), panel);
+        const bs = d.el('div', 'botones', null, panel);
+        d.boton(HP.t('boton.volver'), () => this.pausar(false), bs);
+        d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', this.datosEntrada), bs, true);
+        if (this.reglas.local) d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
+      } else if (this.capaPausa) { this.capaPausa.remove(); this.capaPausa = null; }
+    },
+
+    // ---- HUD (el botón de pausa es DOM: es un botón de verdad)
+    armarHud() {
+      const b = HP.dom.boton('II', () => this.pausar(true));
+      b.setAttribute('aria-label', HP.t('pausa.titulo'));
+      Object.assign(b.style, { position: 'absolute', right: HP.L().hud.pausaDer + 'px', top: '6px', minWidth: '72px', minHeight: '56px', padding: '0', fontSize: '26px' });
+    },
+    refrescarHud() {
+      if (HP.DBG._estado) {
+        const R = this.reglas;
+        HP.DBG._estado.textContent =
+          (R.local ? 'Local ' + R.local + ' · Día ' + R.numero : 'Día de prueba') +
+          '\nreloj ' + this.reloj.toFixed(1) + (R.reloj ? ' / ' + this.duracion : '') +
+          '\nfaltan ' + this.clientesQueFaltan() + ' · fila ' + this.fila.length +
+          '\natendidos ' + this.servidos + ' · se fueron ' + this.perdidos +
+          '\nplata ' + this.plata + (this.meta ? ' · Meta ' + this.meta.marcas.join('/') : '') +
+          '\nracha ' + this.racha + ' (máx ' + this.rachaMax + ') · perfectos ' + this.perfectos +
+          '\nmodo ' + HP.DBG.modoDestino + ' · partículas ' + HP.particulas.lista.length +
+          (this.ayudado ? '\nAYUDA DINÁMICA' : '') + (this.cerrado ? '\nCERRADO' : '');
+      }
+    },
+
+    // ---- Dibujo
+    // Fondo del Local con arte: plaza arriba, azulejos abajo, mostrador y mesada estirados a lo ancho.
+    // En la imagen del fondo, la plaza termina al 60,6 % del alto; ese borde va justo debajo del mostrador.
+    dibujarFondoArte(ctx, L) {
+      const f = HP.sprite('fondo-local1'), mo = HP.sprite('mostrador'), me = HP.sprite('mesada');
+      if (!f || !mo || !me) return false;
+      const W = L.w, H = L.h, iw = f.naturalWidth, ih = f.naturalHeight, corte = ih * 0.606;
+      const yb = L.mostrador.y + L.mostrador.h * 0.5;
+      // plaza (recortada a los costados si hace falta para no deformarla)
+      let sw = Math.min(iw, corte * W / yb);
+      ctx.drawImage(f, (iw - sw) / 2, 0, sw, corte, 0, 0, W, yb);
+      // azulejos
+      const sh = ih - corte; sw = Math.min(iw, sh * W / (H - yb));
+      ctx.drawImage(f, (iw - sw) / 2, corte, sw, sh, 0, yb, W, H - yb);
+      // mesada: las máquinas se apoyan sobre ella
+      const yMesa = L.cocinaY + (L.mesadaY || 120);
+      ctx.drawImage(me, -14, yMesa, W + 28, H - yMesa + 30);
+      // mostrador
+      ctx.drawImage(mo, -12, L.mostrador.y - 16, W + 24, L.mostrador.h + 30);
+      return true;
+    },
+
+    dibujar(ctx) {
+      const D = HP.dibujo, L = HP.L(), W = L.w, H = L.h;
+      // fondo con arte (F4): plaza, mostrador y mesada. Si no cargó, el dibujo por código de abajo.
+      if (this.dibujarFondoArte(ctx, L)) {
+        if (this.reglas.fiesta) this.dibujarGuirnaldas(ctx, L);
+      } else {
+        ctx.fillStyle = '#FCEBD2'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#F6DDBA';
+        for (let x = 0; x < W; x += 80) ctx.fillRect(x, L.hud.alto, 40, L.mostrador.y - L.hud.alto);
+        if (this.reglas.fiesta) this.dibujarGuirnaldas(ctx, L);
+        ctx.fillStyle = '#C68E5A'; ctx.fillRect(0, L.mostrador.y, W, L.mostrador.h);
+        ctx.fillStyle = '#A8723F'; ctx.fillRect(0, L.cocinaY - 14, W, 14);
+        ctx.fillStyle = '#E9DCC8'; ctx.fillRect(0, L.cocinaY, W, H - L.cocinaY);
+        ctx.strokeStyle = '#D8C8AE'; ctx.lineWidth = 2;
+        for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, L.cocinaY); ctx.lineTo(x, H); ctx.stroke(); }
+      }
+
+      // Fila: alfombra
+      const F = L.fila;
+      D.rr(ctx, F.x, F.y + F.h - 30, F.w, 34, 14); ctx.fillStyle = '#D9C2E8'; ctx.fill();
+
+      this.puestos.forEach(pu => {
+        ctx.fillStyle = 'rgba(59,36,24,0.12)';
+        ctx.beginPath(); ctx.ellipse(pu.cx, L.pies + 6, 70, 12, 0, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Clientes (los de la Fila primero, atrás)
+      const enFila = this.clientes.filter(c => c.estado === 'fila' || c.estado === 'entrando');
+      const otros = this.clientes.filter(c => !enFila.includes(c));
+      enFila.slice().reverse().forEach(c => {
+        const info = c.dibujar(ctx);
+        if (c.estado === 'fila' && this.reglas.paciencia_s != null) c.dibujarCorazones(ctx, c.x, info.cabezaY - info.r - 16 - (this.fila.indexOf(c) % 2) * 22, 13);
+      });
+      otros.forEach(c => c.dibujar(ctx));
+
+      // Bandejas, corazones y globos de los Puestos (los corazones, desde que la paciencia baja)
+      this.puestos.forEach(pu => {
+        const c = pu.cliente && pu.cliente.estado === 'puesto' ? pu.cliente : null;
+        pu.bandeja.dibujar(ctx, c, this.reloj);
+        if (c) {
+          if (this.reglas.paciencia_s != null) c.dibujarCorazones(ctx, pu.cx, L.corazonesY, 22);
+          c.dibujarGlobo(ctx, pu.cx, L.globoY, pu.bandeja);
+        }
+      });
+
+      // Estaciones del Día
+      ['heladera', 'plancha', 'calentador', 'freidora', 'bebidas', 'tacho'].forEach(k => {
+        if (!this.activa(k)) return;
+        const est = this.estaciones[k];
+        if (k === 'heladera') est.compartimentos.forEach(c => c._dx = c.sacudir > 0 ? Math.sin(c.sacudir / 18) * 6 : 0);
+        est.dibujar(ctx, this);
+      });
+      (this.tirados || []).forEach(it => it.dibujar(ctx, 70));
+
+      if (this.seleccion) {
+        const it = this.seleccion.item;
+        ctx.save();
+        ctx.lineWidth = 6; ctx.strokeStyle = '#FFB400'; ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -this.reloj * 40;
+        ctx.beginPath(); ctx.arc(it.x, it.y, 58, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      HP.particulas.dibujar(ctx);
+      HP.ayuda.dibujar(ctx, this);
+      this.dibujarHud(ctx);
+
+      this.textos.forEach(t => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t.vida / 0.3);
+        ctx.translate(t.x, t.y); ctx.scale(t.esc || 1, t.esc || 1);
+        ctx.font = '800 34px Nunito, "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = HP.COLOR.contorno; ctx.strokeText(t.texto, 0, 0);
+        ctx.fillStyle = t.color || '#FFD84A'; ctx.fillText(t.texto, 0, 0);
+        ctx.restore();
+      });
+
+      if (HP.DBG.verZonas) this.dibujarZonas(ctx);
+    },
+
+    dibujarGuirnaldas(ctx, L) {
+      const colores = ['#E5413A', '#FFC93C', '#1F9E89', '#4A90C2'];
+      for (let fila = 0; fila < 2; fila++) {
+        const y0 = L.hud.alto + 20 + fila * 50;
+        ctx.strokeStyle = '#8A5A3A'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y0);
+        for (let x = 0; x <= L.w; x += 160) ctx.quadraticCurveTo(x + 80, y0 + 30, x + 160, y0);
+        ctx.stroke();
+        for (let x = 20 + fila * 40; x < L.w; x += 80) {
+          const yy = y0 + 12 + Math.sin((x % 160) / 160 * Math.PI) * 12;
+          ctx.fillStyle = colores[(x / 40 + fila) % 4 | 0];
+          ctx.beginPath(); ctx.moveTo(x - 12, yy); ctx.lineTo(x + 12, yy); ctx.lineTo(x, yy + 24); ctx.closePath(); ctx.fill();
+        }
+      }
+    },
+
+    dibujarHud(ctx) {
+      const D = HP.dibujo, L = HP.L(), H = L.hud, W = L.w, R = this.reglas;
+      const y = H.fila;
+      ctx.fillStyle = 'rgba(255,253,247,0.92)';
+      ctx.fillRect(0, 0, W, H.alto);
+      ctx.textBaseline = 'middle';
+      // plata: moneda dibujada + número (ícono + número, sin rótulo)
+      D.moneda(ctx, H.plata, y, 20);
+      ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
+      ctx.save(); ctx.translate(H.plata + 30, y + 2); ctx.scale(this.hudPlata.pop, this.hudPlata.pop);
+      ctx.fillText(String(Math.floor(this.plataVista)), 0, 0);
+      ctx.restore();
+
+      if (R.rachaActiva && this.hudRacha.alfa > 0.01 && (this.racha > 0 || this.hudRacha.alfa < 1)) {
+        ctx.save();
+        ctx.globalAlpha = this.hudRacha.alfa;
+        ctx.translate(H.racha, y); ctx.scale(this.hudRacha.pop, this.hudRacha.pop);
+        D.llama(ctx, 0, 0, 22, Math.min(this.racha, 5) / 5);
+        ctx.fillStyle = HP.COLOR.contorno; ctx.font = '800 32px Nunito, "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'left'; ctx.fillText(String(this.racha), 22, 2);
+        ctx.restore();
+      }
+
+      // Días sin reloj: clientes que faltan (cabecita + número)
+      if (!R.reloj) {
+        const cx = H.faltan;
+        D.cabecita(ctx, cx, y);
+        ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
+        ctx.fillText(String(this.clientesQueFaltan()), cx + 28, y + 2);
+      }
+
+      // Meta: barra de plata con 3 marcas; brilla al pasar cada una
+      if (this.meta) this.dibujarMeta(ctx, H);
+
+      // Reloj: esfera que se vacía + tiempo; naranja en los últimos 20 s
+      if (R.reloj) {
+        const rx = H.reloj, resto = Math.max(0, this.duracion - this.reloj);
+        ctx.beginPath(); ctx.arc(rx, y, 22, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        if (resto > 0) {
+          ctx.beginPath(); ctx.moveTo(rx, y);
+          ctx.arc(rx, y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (resto / this.duracion));
+          ctx.closePath(); ctx.fillStyle = resto < 20 ? '#FF8A3D' : '#7EC8F0'; ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(rx, y, 22, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+        ctx.fillStyle = HP.COLOR.contorno; ctx.textAlign = 'left'; ctx.font = '800 36px Nunito, "Trebuchet MS", sans-serif';
+        ctx.fillText(this.cerrado ? '0:00' : U.formatoReloj(resto), rx + 32, y + 2);
+      }
+    },
+
+    dibujarMeta(ctx, H) {
+      const D = HP.dibujo, m = H.meta, y = m.y || H.fila;
+      const tope = this.meta.marcas[2] * 1.12;
+      const k = Math.min(1, this.plataVista / tope);
+      const alto = 22;
+      ctx.save();
+      if (this.hudMeta.brillo > 0) { ctx.shadowColor = '#FFD84A'; ctx.shadowBlur = 24 * this.hudMeta.brillo; }
+      D.rr(ctx, m.x, y - alto / 2, m.w, alto, alto / 2);
+      ctx.fillStyle = '#EFE3CF'; ctx.fill();
+      ctx.restore();
+      if (k > 0) {
+        D.rr(ctx, m.x, y - alto / 2, Math.max(alto, m.w * k), alto, alto / 2);
+        ctx.fillStyle = this.estrellas() >= 1 ? '#FFC93C' : '#7BB662'; ctx.fill();
+      }
+      D.rr(ctx, m.x, y - alto / 2, m.w, alto, alto / 2);
+      ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+      // marcas con su estrella (llena si se pasó)
+      this.meta.marcas.forEach((v, i) => {
+        const x = m.x + m.w * (v / tope);
+        ctx.strokeStyle = HP.COLOR.contorno; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x, y - alto / 2); ctx.lineTo(x, y + alto / 2); ctx.stroke();
+        ctx.fillStyle = this.plata >= v ? '#FFC93C' : '#FFFFFF';
+        D.estrella(ctx, x, y - alto / 2 - 2, 13); ctx.fill();
+        ctx.lineWidth = 2.5; ctx.stroke();
+      });
+    },
+
+    dibujarZonas(ctx) {
+      const inf = r => U.inflar(r, HP.CFG.toque.inflar);
+      ctx.save(); ctx.strokeStyle = 'rgba(255,0,200,0.8)'; ctx.lineWidth = 2;
+      const caja = r => { const z = inf(r); ctx.strokeRect(z.x, z.y, z.w, z.h); };
+      this.puestos.forEach(pu => caja(pu.bandeja.rect));
+      const E = this.estaciones;
+      ['plancha', 'freidora', 'bebidas', 'calentador'].forEach(k => this.activa(k) && E[k].lugares.forEach(caja));
+      if (this.activa('bebidas')) caja(E.bebidas.canilla);
+      if (this.activa('heladera')) E.heladera.compartimentos.forEach(caja);
+      if (this.activa('tacho')) caja(E.tacho.rect);
+      const z = this.zonaObjetivo(); if (z) ctx.strokeRect(z.x, z.y, z.w, z.h);
+      ctx.restore();
+    },
+  };
+
+  HP.escenas.dia = dia;
+})(window.HP);

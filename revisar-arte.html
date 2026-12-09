@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Revisar arte · Hora Pico</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #eee; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .filtros { margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .filtros button { padding: 6px 10px; cursor: pointer; }
+  .filtros button.on { background: #1F9E89; color: #fff; }
+  .pieza { display: grid; grid-template-columns: 180px repeat(5, 1fr); gap: 8px; align-items: center; background: #fff; margin-bottom: 8px; padding: 8px; border-radius: 8px; }
+  .celda { height: 140px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .claro { background: #FFF6E5; } .oscuro { background: #3B2418; } .cuadros { background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+  .celda img { max-height: 128px; max-width: 100%; }
+  .chico img { height: 64px; }
+  .silueta img { filter: brightness(0); }
+  .nombre { font-size: 13px; word-break: break-all; }
+  .cab { font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+<h1>Revisar arte</h1>
+<p class="cab">Cada fila: tamaño real sobre crema · sobre marrón · a 64 px · silueta · bordes (cuadros). Compará contorno, luz y colores con la hoja maestra.</p>
+<div class="filtros">
+  <button data-f="">Normal</button>
+  <button data-f="grayscale(1)">Escala de grises</button>
+  <button data-f="url(#protan)">Protanopía</button>
+  <button data-f="url(#deutan)">Deuteranopía</button>
+  <button data-f="url(#tritan)">Tritanopía</button>
+</div>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="protan"><feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/></filter>
+  <filter id="deutan"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/></filter>
+  <filter id="tritan"><feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/></filter>
+</svg>
+<div id="lista"></div>
+<script src="arte/lista.js"></script>
+<script>
+  const lista = document.getElementById('lista');
+  (window.ARTE_LISTA || []).forEach(n => {
+    const f = document.createElement('div'); f.className = 'pieza';
+    const src = 'arte/' + n + '.png';
+    f.innerHTML = '<div class="nombre">' + n + '</div>' +
+      ['claro', 'oscuro', 'claro chico', 'claro silueta', 'cuadros'].map(c => '<div class="celda ' + c + '"><img src="' + src + '"></div>').join('');
+    lista.appendChild(f);
+  });
+  if (!lista.children.length) lista.textContent = 'Todavía no hay piezas en arte/lista.js.';
+  document.querySelectorAll('.filtros button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.filtros button').forEach(x => x.classList.toggle('on', x === b));
+    lista.style.filter = b.dataset.f;
+  });
+</script>
+</body>
+</html>
