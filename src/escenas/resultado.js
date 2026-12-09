@@ -87,15 +87,14 @@
       let principal;
       if (r.prueba) {
         principal = d.boton(HP.t('boton.repetir'), () => HP.cambiarEscena('dia', { prueba: true }), bs);
-      } else if (r.paso) {
-        if (sig) principal = d.boton(HP.t('boton.seguir'), () => HP.jugarDia(sig.local, sig.dia), bs);
-        const rep = d.boton(HP.t('boton.repetir'), () => HP.jugarDia(r.local, r.numero), bs, !!sig);
-        if (!sig) principal = rep;
-        if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda', { siguiente: sig }), bs, true);
-        d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
       } else {
-        principal = d.boton(HP.t('boton.repetir'), () => HP.jugarDia(r.local, r.numero), bs);
-        if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), bs, true);
+        // Desde que existe la Tienda, entre un Día y el otro se pasa siempre por ella; ahí se puede seguir sin comprar.
+        // (Papa's Burgeria arranca cada día en la tienda de mejoras [01]; pedido de Lutte 09/12/2026.)
+        const ir = (dia, boton) => HP.tiendaAbierta() ? () => HP.cambiarEscena('tienda', { siguiente: dia, boton }) : () => HP.jugarDia(dia.local, dia.dia);
+        const este = { local: r.local, dia: r.numero };
+        if (r.paso && sig) principal = d.boton(HP.t('boton.seguir'), ir(sig, 'boton.seguir'), bs);
+        const rep = d.boton(HP.t('boton.repetir'), ir(este, 'boton.repetir'), bs, !!principal);
+        if (!principal) principal = rep;
         d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, true);
       }
       if (principal) principal.classList.add('respira');

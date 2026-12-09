@@ -76,7 +76,7 @@
       });
 
       const bs = d.el('div', 'botones', null, cont);
-      if (this.datos.siguiente) d.boton(HP.t('boton.seguir'), () => HP.jugarDia(this.datos.siguiente.local, this.datos.siguiente.dia), bs).classList.add('respira');
+      if (this.datos.siguiente) d.boton(HP.t(this.datos.boton || 'boton.seguir'), () => HP.jugarDia(this.datos.siguiente.local, this.datos.siguiente.dia), bs).classList.add('respira');
       d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, !!this.datos.siguiente);
     },
 
