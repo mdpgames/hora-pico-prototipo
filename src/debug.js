@@ -1,15 +1,19 @@
 // DBG: herramientas de prueba para el equipo y la dirección de MDP Games.
-// Siempre a mano, como en El kiosco: pestaña DEBUG abajo a la izquierda o la tecla ` (también F2). index.html?debug lo abre al arrancar.
+// Armado como el Debug de Desvíos (11/12/2026): pestaña DEBUG en el borde izquierdo (o la tecla `, también F2) abre la hoja
+// "Debug · pruebas" con 5 pestañas, el interruptor Modo prueba y el estado en vivo abajo. index.html?debug la abre al arrancar.
 // Con ?debug&perfil=nuevo|mitad|local1|todo el juego arranca con ese progreso. En el juego normal nada de esto cambia el juego.
 (function (HP) {
   'use strict';
 
   const params = new URLSearchParams(location.search);
   const activo = params.has('debug');
+  const leerSesion = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const escribirSesion = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* nada */ } };
 
   HP.DBG = {
     activo,
     perfilInicial: activo ? params.get('perfil') : null,
+    modoPrueba: leerSesion('hp-dbg-prueba') === '1', // no se guarda nada (como el Modo prueba de Desvíos)
     tiempo: 1,             // multiplicador del tiempo del Día (0 = todo quieto)
     relojQuieto: false,    // el reloj del Día no avanza: no llegan clientes nuevos ni termina por tiempo
     pacienciaInfinita: false,
@@ -31,18 +35,20 @@
     forzar: null,          // 'vertical' u 'horizontal' para forzarlo desde el panel
   };
   const D = HP.DBG;
+  let guardarReal = null; // HP.guardado.guardar sin el filtro del Modo prueba
 
-  // ---- Perfiles de progreso: arman el guardado como lo tendría un jugador en ese punto
+  // ---- Perfiles de progreso: arman el guardado como lo tendría un jugador en ese punto (guardan aunque esté el Modo prueba)
   const PERFILES = {
-    nuevo: 'Jugador nuevo (primera vez)',
-    mitad: 'Mitad del Local 1 (Días 1–5, Tienda abierta)',
-    local1: 'Local 1 terminado (Sueldo cobrado, Local 2 abierto)',
-    todo: 'Todo abierto, 3★ y 9999 de plata',
+    nuevo: 'Jugador nuevo',
+    mitad: 'Mitad del Local 1',
+    local1: 'Local 1 terminado',
+    todo: 'Todo abierto',
   };
   function aplicarPerfil(nombre) {
     const G = HP.guardado;
+    const guardar = guardarReal || G.guardar;
     G.borrar();
-    if (nombre === 'nuevo') { G.guardar(); return; }
+    if (nombre === 'nuevo') { guardar(); return; }
     const hasta = nombre === 'mitad' ? 5 : 10;
     const estrellas = nombre === 'todo' ? 3 : 2;
     for (let n = 1; n <= hasta; n++) {
@@ -50,134 +56,208 @@
       G.registrarDia(1, n, 40 + n * 8, R.meta ? estrellas : 0, true, !!R.meta);
     }
     if (nombre === 'todo') G.datos.plata = 9999;
-    G.guardar();
+    guardar();
   }
 
-  // Panel al estilo del de El kiosco: pestaña DEBUG abajo a la izquierda (o la tecla `), flota sobre el juego,
-  // arriba el estado en vivo y abajo secciones plegables. Los interruptores dicen SÍ / NO (pedido de Lutte, 11/12/2026).
+  const enDia = () => { const d = HP.escenas && HP.escenas.dia; return HP.nombreEscena === 'dia' && d && d.activo && !d.terminado; };
+  const fmt = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+
   function armarPanel() {
-    const p = document.createElement('div');
-    p.id = 'debug'; p.hidden = true;
-    const tab = document.createElement('button');
-    tab.id = 'dbgTab'; tab.textContent = 'DEBUG'; tab.setAttribute('aria-label', 'Abrir el panel Debug');
-    document.body.append(p, tab);
-    const botones = [];
+    // El Modo prueba filtra el guardado del juego
+    guardarReal = HP.guardado.guardar;
+    HP.guardado.guardar = function () { if (!D.modoPrueba) guardarReal(); };
+
+    const el = (tag, clase, texto, padre) => {
+      const e = document.createElement(tag);
+      if (clase) e.className = clase;
+      if (texto != null) e.textContent = texto;
+      if (padre) padre.appendChild(e);
+      return e;
+    };
     const SN = v => v ? 'SÍ' : 'NO';
-    const refrescar = () => botones.forEach(b => {
+    const vivos = []; // elementos que se refrescan solos (on, texto, deshabilitado)
+    const refrescar = () => vivos.forEach(b => {
       if (b._on) b.classList.toggle('on', !!b._on());
       if (b._txt) b.textContent = b._txt();
+      if (b._off) b.disabled = !!b._off();
     });
-    let destino = p;
 
-    const cab = document.createElement('div'); cab.className = 'dh';
-    const tit = document.createElement('b'); tit.textContent = 'DEBUG';
-    const cerrar = document.createElement('button'); cerrar.textContent = 'Cerrar';
-    cab.append(tit, cerrar); p.appendChild(cab);
-    const est = document.createElement('pre'); p.appendChild(est);
+    const tab = el('button', null, 'DEBUG');
+    tab.id = 'dbgTab'; tab.setAttribute('aria-label', 'Abrir el Debug');
+    const capa = el('div'); capa.id = 'dbgCapa'; capa.hidden = true;
+    const hoja = el('section', null, null, capa); hoja.id = 'debug';
+    hoja.setAttribute('role', 'dialog'); hoja.setAttribute('aria-labelledby', 'dbgTitulo');
+    document.body.append(capa, tab);
+
+    const cab = el('div', 'dbg-cabeza', null, hoja);
+    el('h2', null, 'Debug · pruebas', cab).id = 'dbgTitulo';
+    const cerrar = el('button', 'dbg-cerrar', '✕', cab); cerrar.setAttribute('aria-label', 'Cerrar el Debug');
+
+    // Pestañas
+    const PEST = [['ir', 'Ir a'], ['dia', 'Día'], ['reglas', 'Reglas'], ['tienda', 'Tienda'], ['pantalla', 'Pantalla']];
+    const barra = el('div', 'dbg-pestanas', null, hoja); barra.setAttribute('role', 'tablist');
+    const cuerpo = el('div', 'dbg-cuerpo');
+    const paginas = {};
+    let pestana = leerSesion('hp-dbg-pestana') || 'ir';
+    const elegir = (id) => {
+      pestana = paginas[id] ? id : 'ir';
+      escribirSesion('hp-dbg-pestana', pestana);
+      barra.querySelectorAll('button').forEach(b => { const si = b.dataset.id === pestana; b.classList.toggle('on', si); b.setAttribute('aria-selected', si); });
+      Object.keys(paginas).forEach(k => paginas[k].hidden = k !== pestana);
+      cuerpo.scrollTop = 0;
+    };
+    PEST.forEach(([id, nombre]) => {
+      const b = el('button', 'dbg-pestana', nombre, barra);
+      b.dataset.id = id; b.setAttribute('role', 'tab'); b.onclick = () => elegir(id);
+      paginas[id] = el('div', 'dbg-pagina', null, cuerpo);
+    });
+
+    // Modo prueba: interruptor con perilla y burbuja de ayuda
+    const modo = el('div', 'dbg-modo', null, hoja);
+    const modoFila = el('div', 'dbg-modo-fila', null, modo);
+    const sw = el('button', 'dbg-interruptor', null, modoFila);
+    sw.setAttribute('role', 'switch'); sw.setAttribute('aria-describedby', 'dbgAyudaPrueba');
+    const per = el('span', 'dbg-perilla', null, sw); per.setAttribute('aria-hidden', 'true');
+    const swTxt = el('span', null, null, sw);
+    const ayuda = el('button', 'dbg-ayuda', '?', modoFila); ayuda.setAttribute('aria-label', 'Qué hace el Modo prueba');
+    const burbuja = el('span', 'dbg-burbuja', 'Con el Modo prueba prendido no se guarda nada: al recargar, la partida vuelve a como estaba. Apagalo para probar el guardado como en el juego real.', modoFila);
+    burbuja.id = 'dbgAyudaPrueba'; burbuja.setAttribute('role', 'tooltip');
+    const pintarModo = () => { sw.classList.toggle('on', D.modoPrueba); sw.setAttribute('aria-checked', D.modoPrueba); swTxt.textContent = 'Modo prueba: ' + SN(D.modoPrueba); };
+    sw.onclick = () => { D.modoPrueba = !D.modoPrueba; escribirSesion('hp-dbg-prueba', D.modoPrueba ? '1' : '0'); pintarModo(); };
+    ayuda.onclick = () => { burbuja.classList.toggle('visible'); ayuda.setAttribute('aria-expanded', burbuja.classList.contains('visible')); };
+    pintarModo();
+
+    hoja.appendChild(cuerpo);
+    const pie = el('div', 'dbg-pie', null, hoja);
+    const est = el('pre', null, null, pie);
     D._estado = est; // el Día escribe acá su estado en cada cuadro
 
-    const sec = (t, abierta) => {
-      const det = document.createElement('details');
-      if (abierta) det.open = true;
-      const s = document.createElement('summary'); s.textContent = t; det.appendChild(s);
-      p.appendChild(det); destino = det;
+    // ---- Piezas de cada página
+    let destino = null;
+    const pag = (id) => { destino = paginas[id]; };
+    const sub = (t) => el('p', 'dbg-sub', t, destino);
+    const nota = (t) => el('p', 'dbg-nota', t, destino);
+    const fila = () => el('div', 'dbg-fila', null, destino);
+    // Botón: t texto, fn acción, on (función: ¿está activo?), off (función: ¿deshabilitado?), pri destacado
+    const b = (padre, t, fn, o) => {
+      o = o || {};
+      const x = el('button', 'dbg-b' + (o.pri ? ' pri' : ''), t, padre);
+      if (o.titulo) x.title = o.titulo;
+      x.onclick = () => { fn(); refrescar(); };
+      x._on = o.on; x._off = o.off;
+      vivos.push(x);
+      return x;
     };
-    const fila = (etiqueta) => {
-      const f = document.createElement('div'); f.className = 'dr';
-      const caja = destino.tagName === 'DETAILS' ? destino : destino.closest('details') || p;
-      caja.appendChild(f); destino = f;
-      if (etiqueta) { const s = document.createElement('span'); s.textContent = etiqueta; f.appendChild(s); }
+    // Interruptor de un valor sí/no: el texto dice el estado ("Paciencia infinita: SÍ")
+    const si = (padre, t, obj, k, titulo) => { const x = b(padre, '', () => obj[k] = !obj[k], { on: () => obj[k], titulo }); x._txt = () => t + ': ' + SN(obj[k]); return x; };
+    // Fila de número: nombre, −, valor, +
+    const numero = (nombre, obj, k, paso, min) => {
+      const f = el('div', 'dbg-vel', null, destino);
+      el('span', null, nombre, f);
+      const menos = el('button', 'dbg-b', '−', f); menos.setAttribute('aria-label', nombre + ': menos');
+      const valor = el('i', null, null, f);
+      const mas = el('button', 'dbg-b', '+', f); mas.setAttribute('aria-label', nombre + ': más');
+      const cambiar = (s) => { obj[k] = Math.max(min || 0, Math.round((obj[k] + s) * 1000) / 1000); refrescar(); };
+      menos.onclick = () => cambiar(-paso); mas.onclick = () => cambiar(paso);
+      valor._txt = () => fmt(obj[k]); vivos.push(valor);
     };
-    const add = (t, fn, onFn, titulo) => {
-      const b = document.createElement('button');
-      b.textContent = t;
-      if (titulo) b.title = titulo;
-      b.onclick = () => { fn(); refrescar(); };
-      b._on = onFn;
-      destino.appendChild(b);
-      botones.push(b);
-      return b;
-    };
-    // Interruptor: el texto dice el estado ("Paciencia infinita: SÍ")
-    const sw = (t, obj, k, titulo) => { const b = add('', () => obj[k] = !obj[k], () => obj[k], titulo); b._txt = () => t + ': ' + SN(obj[k]); return b; };
-    const nota = (t) => { const e = document.createElement('div'); e.className = 'nota'; e.textContent = t; destino.appendChild(e); };
-    // Número editable ligado a un objeto: se aplica al empezar el próximo Día
-    const numero = (etiqueta, obj, clave, paso) => {
-      const l = document.createElement('label'); l.className = 'num';
-      l.appendChild(document.createTextNode(etiqueta));
-      const i = document.createElement('input'); i.type = 'number'; i.step = paso || 0.1; i.value = obj[clave];
-      i.onchange = () => { const v = parseFloat(i.value); if (!isNaN(v)) obj[clave] = v; };
-      l.appendChild(i); destino.appendChild(l);
-    };
+    const sinDia = () => !enDia();
 
-    sec('Ir a', true);
-    fila(); add('Portada', () => HP.cambiarEscena('portada')); add('Mapa', () => HP.cambiarEscena('mapa')); add('Tienda', () => HP.cambiarEscena('tienda'));
-    fila('Día'); for (let n = 1; n <= 10; n++) add(String(n), () => HP.prueba.dia(1, n));
-    fila(); add('Día de prueba', () => HP.prueba.diaPrueba(), null, 'Día corto con Perfecto y Racha'); sw('Saltar Previas', D, 'saltarPrevia');
-
-    sec('Progreso (recarga el juego)', true);
-    fila(); Object.keys(PERFILES).forEach(k => add(PERFILES[k], () => HP.prueba.perfil(k)));
+    // ---- Ir a
+    pag('ir');
+    sub('Pantallas');
+    let f = fila(); b(f, 'Portada', () => HP.cambiarEscena('portada')); b(f, 'Mapa', () => HP.cambiarEscena('mapa')); b(f, 'Tienda', () => HP.cambiarEscena('tienda'));
+    sub('Local 1');
+    f = el('div', 'dbg-grilla', null, destino);
+    for (let n = 1; n <= 10; n++) b(f, 'Día ' + n, () => HP.prueba.dia(1, n), { pri: true });
+    f = fila(); si(f, 'Saltar Previas', D, 'saltarPrevia');
+    sub('Día de prueba');
+    nota('Un Día corto para probar Perfecto y Racha.');
+    f = fila(); [1, 2, 3, 4].forEach(n => b(f, n + (n === 1 ? ' puesto' : ' puestos'), () => { D.puestos = n; HP.prueba.diaPrueba(); }, { on: () => D.puestos === n }));
+    f = fila(); si(f, 'Perfecto', HP.CFG.diaPrueba, 'perfectoActivo'); si(f, 'Racha', HP.CFG.diaPrueba, 'rachaActiva');
+    f = fila(); b(f, 'Jugar Día de prueba', () => HP.prueba.diaPrueba(), { pri: true });
+    sub('Progreso');
+    nota('Borra la partida, arma la elegida y recarga el juego.');
+    f = el('div', 'dbg-grilla', null, destino); Object.keys(PERFILES).forEach(k => b(f, PERFILES[k], () => HP.prueba.perfil(k)));
     nota('También por link: ?debug&perfil=nuevo · mitad · local1 · todo');
 
-    sec('Tiempo', true);
-    fila('Velocidad'); [[0, '⏸'], [0.25, '×0,25'], [0.5, '×0,5'], [1, '×1'], [2, '×2'], [4, '×4']].forEach(([v, t]) => add(t, () => D.tiempo = v, () => D.tiempo === v));
-    fila(); sw('Reloj quieto', D, 'relojQuieto', 'No llegan clientes nuevos y el Día no termina por tiempo');
-    add('Reloj −30 s', () => HP.prueba.reloj(-30)); add('Reloj +30 s', () => HP.prueba.reloj(30));
+    // ---- Día
+    pag('dia');
+    const enJuego = sub('');
+    enJuego._txt = () => {
+      if (!enDia()) return 'No hay un Día en juego';
+      const R = HP.escenas.dia.reglas;
+      return R.local ? 'Estás jugando el Día ' + R.numero + ' del Local ' + R.local : 'Estás jugando el Día de prueba';
+    };
+    vivos.push(enJuego);
+    sub('Terminar el Día');
+    f = fila(); [0, 1, 2, 3].forEach(n => b(f, n ? n + ' ★' : 'Sin Meta', () => HP.prueba.terminar(n), { off: sinDia, titulo: n ? 'Termina con la plata justa para ' + n + ' estrellas' : 'Termina sin llegar a la Meta' }));
+    f = fila(); b(f, '+100 de plata', () => HP.prueba.plata(100), { off: sinDia }); b(f, 'Reiniciar Día', () => HP.prueba.reiniciar(), { off: sinDia });
+    sub('Reloj');
+    f = fila(); [[0, 'Quieto'], [0.25, '×0,25'], [0.5, '×0,5'], [1, '×1'], [2, '×2'], [4, '×4']].forEach(([v, t]) => b(f, t, () => D.tiempo = v, { on: () => D.tiempo === v }));
+    f = fila(); si(f, 'Reloj quieto', D, 'relojQuieto', 'No llegan clientes nuevos y el Día no termina por tiempo');
+    f = fila(); b(f, '−30 s', () => HP.prueba.reloj(-30), { off: sinDia }); b(f, '+30 s', () => HP.prueba.reloj(30), { off: sinDia });
+    sub('Jugador simulado');
+    nota('Juega el Día 9 veinte veces. El resultado sale en la consola.');
+    f = fila(); ['bueno', 'medio', 'flojo'].forEach(pf => b(f, pf, () => console.log(JSON.stringify(HP.simularVarias(pf, 1, 9, 20)))));
 
-    sec('Día en curso', true);
-    fila('Terminar con'); [0, 1, 2, 3].forEach(n => add(n + '★', () => HP.prueba.terminar(n), null, n ? null : 'Termina sin llegar a la Meta'));
-    fila(); add('+100 plata', () => HP.prueba.plata(100)); add('Reiniciar Día', () => HP.prueba.reiniciar());
-
-    sec('Reglas');
-    fila(); sw('Paciencia infinita', D, 'pacienciaInfinita'); sw('Nunca se quema', D, 'nuncaSeQuema');
-    fila(); sw('Perfecto siempre', D, 'forzarPerfecto', 'Se aplica al reiniciar el Día'); sw('Racha siempre', D, 'forzarRacha', 'Se aplica al reiniciar el Día');
-    sw('Ayuda dinámica', D, 'forzarAyuda', 'Más paciencia y menos clientes; al reiniciar el Día');
-    fila('Destino'); add('Modo A', () => D.modoDestino = 'A', () => D.modoDestino === 'A', 'Al tocar lo listo, va solo a quien lo necesita');
-    add('Modo B', () => D.modoDestino = 'B', () => D.modoDestino === 'B', 'Tocar lo listo y después el destino');
-
-    sec('Números (al reiniciar el Día)');
-    fila();
-    numero('Paciencia ×', D, 'pacienciaX');
-    numero('Clientes ×', D, 'clientesX');
+    // ---- Reglas
+    pag('reglas');
+    sub('Interruptores');
+    f = fila(); si(f, 'Paciencia infinita', D, 'pacienciaInfinita'); si(f, 'Nunca se quema', D, 'nuncaSeQuema');
+    f = fila(); si(f, 'Perfecto siempre', D, 'forzarPerfecto', 'Se aplica al reiniciar el Día'); si(f, 'Racha siempre', D, 'forzarRacha', 'Se aplica al reiniciar el Día');
+    f = fila(); si(f, 'Ayuda dinámica', D, 'forzarAyuda', 'Más paciencia y menos clientes; al reiniciar el Día');
+    sub('Destino de lo listo');
+    f = fila();
+    b(f, 'Modo A', () => D.modoDestino = 'A', { on: () => D.modoDestino === 'A', titulo: 'Al tocar lo listo, va solo a quien lo necesita' });
+    b(f, 'Modo B', () => D.modoDestino = 'B', { on: () => D.modoDestino === 'B', titulo: 'Tocar lo listo y después el destino' });
+    sub('Números');
+    nota('Se aplican al reiniciar el Día. Recargar vuelve a los valores del juego.');
+    numero('Paciencia ×', D, 'pacienciaX', 0.1, 0.1);
+    numero('Clientes ×', D, 'clientesX', 0.1, 0.1);
     const E = HP.CFG.estaciones;
-    numero('Plancha: cocción s', E.plancha, 'coccion');
-    numero('Plancha: se quema s', E.plancha, 'quema');
-    numero('Freidora: cocción s', E.freidora, 'coccion');
-    numero('Freidora: se quema s', E.freidora, 'quema');
-    numero('Bebidas: llenado s', E.bebidas, 'llenado');
-    numero('Fila: paciencia ×', HP.CFG.paciencia, 'factorFila');
-    numero('Propina máx.', HP.CFG.propina, 'max', 0.05);
+    numero('Plancha: cocción (s)', E.plancha, 'coccion', 0.5, 0.5);
+    numero('Plancha: se quema (s)', E.plancha, 'quema', 0.5, 0.5);
+    numero('Freidora: cocción (s)', E.freidora, 'coccion', 0.5, 0.5);
+    numero('Freidora: se quema (s)', E.freidora, 'quema', 0.5, 0.5);
+    numero('Bebidas: llenado (s)', E.bebidas, 'llenado', 0.5, 0.5);
+    numero('Fila: paciencia ×', HP.CFG.paciencia, 'factorFila', 0.1, 0.1);
+    numero('Propina máxima', HP.CFG.propina, 'max', 0.05);
     ['hamburguesa', 'papas', 'agua'].forEach(k => numero('Precio ' + k, HP.CFG.precios, k, 1));
-    [0, 1, 2].forEach(i => numero('Meta ★' + (i + 1) + ' ×', HP.CFG.meta.marcas, i, 0.01));
-    fila(); add('Reiniciar Día', () => HP.prueba.reiniciar()); add('Valores originales', () => location.reload());
+    [0, 1, 2].forEach(i => numero('Meta ' + (i + 1) + ' ★ ×', HP.CFG.meta.marcas, i, 0.01));
+    f = fila(); b(f, 'Reiniciar Día', () => HP.prueba.reiniciar(), { off: sinDia, pri: true }); b(f, 'Valores del juego', () => location.reload());
 
-    sec('Tienda y plata');
-    fila(); add('+500 plata', () => HP.prueba.plataGuardada(500)); add('Abrir todos los Días', () => HP.prueba.abrirTodo());
-    fila(); add('Mejoras al máximo', () => HP.MEJORAS.forEach(k => HP.prueba.mejora(k, 3))); add('Sin Mejoras', () => HP.MEJORAS.forEach(k => HP.prueba.mejora(k, 0)));
+    // ---- Tienda
+    pag('tienda');
+    const plataTxt = sub(''); plataTxt._txt = () => 'Plata guardada: ' + ((HP.guardado.datos || {}).plata || 0); vivos.push(plataTxt);
+    f = fila(); b(f, '+500 de plata', () => HP.prueba.plataGuardada(500)); b(f, 'Abrir todos los Días', () => HP.prueba.abrirTodo());
+    sub('Mejoras');
+    f = fila(); b(f, 'Todas al máximo', () => HP.MEJORAS.forEach(k => HP.prueba.mejora(k, 3))); b(f, 'Sin Mejoras', () => HP.MEJORAS.forEach(k => HP.prueba.mejora(k, 0)));
     HP.MEJORAS.forEach(k => {
-      fila(HP.t('mejora.' + k + '.nombre'));
-      [0, 1, 2, 3].forEach(n => add(String(n), () => HP.prueba.mejora(k, n), () => HP.nivelMejora(k) === n));
+      const m = el('div', 'dbg-mejora', null, destino);
+      el('span', null, HP.t('mejora.' + k + '.nombre'), m);
+      [0, 1, 2, 3].forEach(n => b(m, String(n), () => HP.prueba.mejora(k, n), { on: () => HP.nivelMejora(k) === n }));
     });
-    fila(); add('Borrar guardado', () => HP.prueba.perfil('nuevo'));
+    sub('Partida');
+    f = fila(); b(f, 'Borrar guardado', () => { if (confirm('¿Borrar la partida guardada? Se pierden los Días, la plata y las Mejoras.')) HP.prueba.perfil('nuevo'); });
 
-    sec('Jugador simulado (Día 9, 20 veces, resultado en consola)');
-    fila(); ['bueno', 'medio', 'flojo'].forEach(pf => add(pf, () => console.log(JSON.stringify(HP.simularVarias(pf, 1, 9, 20)))));
-
-    sec('Día de prueba');
-    fila('Puestos'); [1, 2, 3, 4].forEach(n => add(String(n), () => { D.puestos = n; HP.prueba.diaPrueba(); }, () => D.puestos === n));
-    fila(); sw('Perfecto', HP.CFG.diaPrueba, 'perfectoActivo'); sw('Racha', HP.CFG.diaPrueba, 'rachaActiva');
-
-    sec('Pantalla y accesibilidad');
-    fila();
-    const vert = add('', () => { D.forzar = D.vertical ? 'horizontal' : 'vertical'; D.vertical = !D.vertical; HP.ajustar(); HP.cambiarEscena(HP.nombreEscena, HP.datosEscena); }, () => D.vertical);
+    // ---- Pantalla
+    pag('pantalla');
+    sub('Pantalla');
+    f = fila();
+    const vert = b(f, '', () => { D.forzar = D.vertical ? 'horizontal' : 'vertical'; D.vertical = !D.vertical; HP.ajustar(); HP.cambiarEscena(HP.nombreEscena, HP.datosEscena); }, { on: () => D.vertical });
     vert._txt = () => 'Vertical 720×1280: ' + SN(D.vertical);
-    const son = add('', () => HP.audio.setSilencio(!HP.audio.silencio), () => HP.audio.silencio);
+    f = fila(); si(f, 'Sin arte', D, 'sinSprites', 'Dibujo por código en vez de los sprites'); si(f, 'Zonas de toque', D, 'verZonas');
+    f = fila(); si(f, 'FPS', D, 'verFps');
+    b(f, 'Medir UI', () => { if (HP.auditar) console.log('HP.auditar()', HP.auditar()); }, { titulo: 'El resultado sale en la consola' });
+    sub('Accesibilidad');
+    f = fila();
+    const son = b(f, '', () => HP.audio.setSilencio(!HP.audio.silencio), { on: () => HP.audio.silencio });
     son._txt = () => 'Sin sonido: ' + SN(HP.audio.silencio);
-    sw('Menos movimiento', D, 'menosMovimiento');
-    const gris = add('', () => { D.gris = !D.gris; document.getElementById('lienzo').style.filter = D.gris ? 'grayscale(1)' : ''; }, () => D.gris);
+    si(f, 'Menos movimiento', D, 'menosMovimiento');
+    f = fila();
+    const gris = b(f, '', () => { D.gris = !D.gris; document.getElementById('lienzo').style.filter = D.gris ? 'grayscale(1)' : ''; }, { on: () => D.gris });
     gris._txt = () => 'Escala de grises: ' + SN(D.gris);
-    sw('Sin arte', D, 'sinSprites', 'Dibujo por código en vez de los sprites');
-    sw('Zonas de toque', D, 'verZonas'); sw('FPS', D, 'verFps');
 
     // Estado fuera del Día (en el Día lo escribe dia.refrescarHud)
     const estadoGeneral = () => {
@@ -185,25 +265,24 @@
       const G = HP.guardado.datos || {};
       const dias = Object.keys(G.dias || {}), estrellas = dias.reduce((s, k) => s + (G.dias[k].estrellas || 0), 0);
       const mej = HP.MEJORAS.map(k => k + ' ' + HP.nivelMejora(k)).join(' · ');
-      est.textContent = 'Pantalla: ' + (HP.nombreEscena || '-') +
-        '\nPlata guardada: ' + (G.plata || 0) +
+      est.textContent = 'Pantalla: ' + (HP.nombreEscena || '-') + ' · plata guardada ' + (G.plata || 0) +
         '\nDías jugados: ' + dias.length + ' · ' + estrellas + ' estrellas' +
         '\nMejoras: ' + mej +
-        '\nVelocidad ×' + D.tiempo + ' · Modo ' + D.modoDestino;
+        '\nVelocidad ×' + fmt(D.tiempo) + ' · Modo ' + D.modoDestino + (D.modoPrueba ? ' · MODO PRUEBA' : '');
     };
 
-    const abrir = (si) => {
-      p.hidden = !si; tab.hidden = si;
-      try { sessionStorage.setItem('hp-dbg-abierto', si ? '1' : '0'); } catch (e) {}
-      if (si) { refrescar(); estadoGeneral(); }
+    const abrir = (s) => {
+      capa.hidden = !s; tab.hidden = s;
+      escribirSesion('hp-dbg-abierto', s ? '1' : '0');
+      if (s) { refrescar(); estadoGeneral(); }
     };
     tab.onclick = () => abrir(true);
     cerrar.onclick = () => abrir(false);
-    window.addEventListener('keydown', e => { if (e.key === '`' || e.key === 'F2') { e.preventDefault(); abrir(p.hidden); } });
-    let guardado = null;
-    try { guardado = sessionStorage.getItem('hp-dbg-abierto'); } catch (e) {}
-    abrir(activo || guardado === '1');
-    setInterval(() => { if (!p.hidden) { refrescar(); estadoGeneral(); } }, 500);
+    capa.addEventListener('click', e => { if (e.target === capa) abrir(false); });
+    window.addEventListener('keydown', e => { if (e.key === '`' || e.key === 'F2') { e.preventDefault(); abrir(capa.hidden); } });
+    elegir(pestana);
+    abrir(activo || leerSesion('hp-dbg-abierto') === '1');
+    setInterval(() => { if (!capa.hidden) { refrescar(); estadoGeneral(); } }, 400);
   }
 
   // Atajos de consola: prueba.perfil('mitad'), prueba.dia(1, 9), prueba.terminar(2), prueba.mejora('plancha', 3)…
@@ -239,8 +318,6 @@
   };
   window.prueba = HP.prueba;
 
-  {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armarPanel);
-    else armarPanel();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armarPanel);
+  else armarPanel();
 })(window.HP);
