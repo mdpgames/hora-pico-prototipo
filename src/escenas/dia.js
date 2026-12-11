@@ -49,7 +49,7 @@
       this.textos = [];
       this.seleccion = null;
       this.pausado = false; this.recordatorio = null;
-      this.cerrado = false; this.terminado = false;
+      this.cerrado = false; this.terminado = false; this.tVacio = 0; this.tLibre = 0;
       this.siguienteId = 1;
       this.racha = 0; this.rachaMax = 0; this.perfectos = 0;
       this.hudPlata = { pop: 1 }; this.hudRacha = { pop: 1, alfa: 1 }; this.hudMeta = { brillo: 0 };
@@ -200,6 +200,12 @@
       HP.particulas.actualizar(dt);
       HP.ayuda.actualizar(this, dt);
 
+      // Sin nadie por llegar ni en el local, el Día cierra ya (pedido de Lutte, 11/12/2026): si el jugador va rápido,
+      // los adelantos de esperaMaxS vacían el programa antes de tiempo y el reloj seguía corriendo con el local vacío.
+      if (R.reloj && !this.cerrado && this.programa.length === 0 && this.clientes.length === 0) {
+        this.tVacio = (this.tVacio || 0) + dt;
+        if (this.tVacio >= HP.CFG.cierreVacioS) { this.cerrado = true; HP.audio.tocar('cierre'); }
+      } else this.tVacio = 0;
       // Fin del Día
       if (R.fin === 'reloj' && this.cerrado && this.clientes.length === 0) this.terminar();
       if (R.fin !== 'reloj' && this.clientesQueFaltan() === 0 && this.clientes.every(c => c.estado === 'saliendo')) this.terminar();

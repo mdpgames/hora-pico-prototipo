@@ -30,6 +30,7 @@
     },
     sueldoPorLocal: 100,     // al terminar cada Local: +100 × número de Local
     esperaMaxS: 4,           // con un Puesto libre y nadie en la Fila, el próximo cliente llega a más tardar en 4 s
+    cierreVacioS: 1,         // si no queda nadie por llegar ni en el local, el Día cierra al segundo (aunque quede reloj)
     cuentaVolverMs: 700,     // al volver de la Pausa: 3, 2, 1, cada número dura esto
     sinApuroExtraS: 60,      // Opciones > Sin apuro: segundos más por Día (y los clientes no se van)
     entregaSolaS: 0.35,      // la Bandeja completa se entrega sola después de esto (se ve brillar un instante)
