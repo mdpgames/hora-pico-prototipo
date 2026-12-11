@@ -26,12 +26,13 @@
   };
   function ajustarYa() {
     const L = HP.L(), W = L.w, H = L.h;
-    const panel = document.getElementById('debug');
-    const anchoDebug = HP.DBG.activo ? (panel && panel.classList.contains('chico') ? 34 : 280) : 0;
-    const vw = window.innerWidth - anchoDebug, vh = window.innerHeight;
+    // el panel de debug flota sobre el juego: no le saca lugar
+    const vw = window.innerWidth, vh = window.innerHeight;
     const escala = Math.min(vw / W, vh / H);
     const offX = Math.floor((vw - W * escala) / 2), offY = Math.floor((vh - H * escala) / 2);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Tope de resolución: más de 1,75 píxeles reales por píxel del juego no se nota (el arte no tiene más detalle)
+    // y en monitores grandes o 4K multiplicaba el trabajo de cada cuadro.
+    const dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2, 1.75 / escala));
     HP.vista = { escala, offX, offY, dpr };
     // ext: toda la pantalla en coordenadas del juego (la zona segura es 0..W × 0..H); los fondos la llenan
     document.body.classList.toggle('vertical', !!HP.DBG.vertical);
@@ -41,6 +42,7 @@
     lienzo.style.width = vw + 'px'; lienzo.style.height = vh + 'px';
     lienzo.width = Math.round(vw * dpr);
     lienzo.height = Math.round(vh * dpr);
+    quietoDibujado = false; // al cambiar el tamaño el lienzo se borra: hay que volver a pintarlo
   }
   window.addEventListener('resize', HP.ajustar);
   window.addEventListener('orientationchange', HP.ajustar);
@@ -84,6 +86,7 @@
 
   // ---- Bucle
   let anterior = performance.now(), fps = 60;
+  let quietoDibujado = false; // en la Pausa la imagen no cambia: momento del último repintado
   function cuadro(ahora) {
     const dtMs = Math.min(50, ahora - anterior); // tope 50 ms: si la pestaña se trabó, no salta
     anterior = ahora;
@@ -96,6 +99,9 @@
     const esc = HP.escenaActual;
     if (esc && esc.actualizar) esc.actualizar(dtMs / 1000);
 
+    // en la Pausa se repinta 4 veces por segundo (por si cambió una Opción), no 60
+    if (quieto && quietoDibujado && ahora - quietoDibujado < 250 && !HP.DBG.verFps) return requestAnimationFrame(cuadro);
+    quietoDibujado = quieto ? ahora : false;
     const v = HP.vista, L = HP.L();
     const e = v.ext || { x: 0, y: 0, w: L.w, h: L.h };
     ctx.setTransform(v.escala * v.dpr, 0, 0, v.escala * v.dpr, v.offX * v.dpr, v.offY * v.dpr);
@@ -121,7 +127,6 @@
   HP.aplicarMarca(); HP.aplicarOpciones();
   HP.entrada.iniciar(lienzo);
   HP.ajustar();
-  if (HP.DBG.activo) setTimeout(HP.ajustar, 0); // el panel de debug se arma después
   HP.cambiarEscena('portada');
   requestAnimationFrame(cuadro);
 })(window.HP);

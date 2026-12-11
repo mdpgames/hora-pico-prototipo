@@ -11,7 +11,7 @@
     },
     boton: {
       jugar: 'JUGAR', seguir: 'SEGUIR', volver: 'VOLVER', repetir: 'REPETIR', mapa: 'MAPA',
-      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES', cerrar: 'Cerrar', listo: 'LISTO',
+      tienda: 'TIENDA', comprar: 'COMPRAR', opciones: 'OPCIONES', cerrar: 'Cerrar', portada: 'Portada', listo: 'LISTO',
     },
     // Tienda: cada Mejora dice qué cambia el nivel que comprás (aprende: dato literal, con número).
     tienda: {

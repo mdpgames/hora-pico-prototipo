@@ -333,17 +333,8 @@
 
     desvanecer(item) { item.alfa = 0; },
 
-    // La Máquina de bebidas terminó de llenar: en Modo A el vaso vuela solo.
-    bebidaLista(est, lugar) {
-      if (HP.DBG.modoDestino !== 'A') return;
-      const it = lugar.item;
-      const quitar = () => { if (lugar.item === it) lugar.item = null; };
-      quitar.desde = 'bebidas';
-      const p = this.bandejaPara('agua');
-      if (p) { quitar(); this.alBandeja(it, p); }
-      else if (this.activa('calentador') && this.estaciones.calentador.libre()) { quitar(); this.alCalentador(it); }
-      // si nadie lo pide, queda en la Máquina hasta que alguien lo pida o se toque
-    },
+    // La Máquina de bebidas terminó de llenar: el vaso queda ahí hasta que lo toques (pedido de Lutte, 11/12/2026: nada se sirve solo).
+    bebidaLista() {},
 
     // Envía lo listo: a la Bandeja que lo necesita (la de menos paciencia), o al Calentador.
     enviar(item, quitar) {
@@ -672,7 +663,15 @@
         if (l) E.bebidas.empezar(l);
         else {
           const it = E.bebidas.lugares[0].item;
-          if (it.estado === 'crudo' && E.bebidas.tocarVaso(E.bebidas.lugares[0], this)) { this.perfectoHecho(it); return; }
+          const lb = E.bebidas.lugares[0];
+          if (it.estado === 'crudo' && E.bebidas.tocarVaso(lb, this)) { this.perfectoHecho(it); return; }
+          if (it.estado === 'listo') {
+            // tocar la Máquina con el vaso lleno lo sirve igual que tocar el vaso (decisión 09/12/2026)
+            const quitar = () => { if (lb.item === it) lb.item = null; };
+            quitar.desde = 'bebidas';
+            if (HP.DBG.modoDestino === 'B') this.elegir(it, quitar); else this.enviar(it, quitar);
+            return;
+          }
           this.fallo(it);
         }
         return;
@@ -850,11 +849,32 @@
       return true;
     },
 
+    // El fondo no se mueve: se pinta una vez, ya escalado a los píxeles de la pantalla, y en cada cuadro
+    // se copia entero. Reescalar plaza, mostrador y mesada en cada cuadro era lo que más costaba.
+    fondoEnCache(ctx, L) {
+      const lz = ctx.canvas, v = HP.vista, f = HP.sprite('fondo-local1');
+      if (!f || !HP.sprite('mostrador') || !HP.sprite('mesada')) return false;
+      const clave = [lz.width, lz.height, v.escala, v.offX, v.offY, v.dpr, L.w, L.h, this.reglas.fiesta ? 1 : 0, (L.mesas || []).join()].join('|');
+      let c = this._fondo;
+      if (!c || c.clave !== clave) {
+        c = this._fondo = this._fondo || { lienzo: document.createElement('canvas') };
+        c.clave = clave;
+        c.lienzo.width = lz.width; c.lienzo.height = lz.height;
+        const g = c.lienzo.getContext('2d');
+        g.setTransform(v.escala * v.dpr, 0, 0, v.escala * v.dpr, v.offX * v.dpr, v.offY * v.dpr);
+        g.imageSmoothingQuality = 'high'; // se hace una sola vez: vale la pena la mejor calidad
+        this.dibujarFondoArte(g, L);
+        if (this.reglas.fiesta) this.dibujarGuirnaldas(g, L);
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c.lienzo, 0, 0); ctx.restore();
+      return true;
+    },
+
     dibujar(ctx) {
       const D = HP.dibujo, L = HP.L(), W = L.w, H = L.h;
       // fondo con arte (F4): plaza, mostrador y mesada. Si no cargó, el dibujo por código de abajo.
-      if (this.dibujarFondoArte(ctx, L)) {
-        if (this.reglas.fiesta) this.dibujarGuirnaldas(ctx, L);
+      if (this.fondoEnCache(ctx, L)) {
+        // ya incluye las guirnaldas
       } else {
         ctx.fillStyle = '#FCEBD2'; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = '#F6DDBA';

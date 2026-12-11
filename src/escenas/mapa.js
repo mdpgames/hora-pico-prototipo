@@ -84,9 +84,14 @@
       const d = HP.dom, G = HP.guardado, L = HP.L();
       d.limpiar();
       HP.audio.tocar('panel');
+      // El regalo de regreso se cuenta solo en la Previa, cuando se usa (decisión de Lutte, 11/12/2026)
       this.t = 0;
       const cont = d.el('div', 'mapa');
       const arriba = d.el('div', 'arriba', null, cont);
+      // Volver a la Portada: flecha arriba a la izquierda, sin texto (pedido de Lutte, 11/12/2026)
+      const atras = d.boton('', () => HP.cambiarEscena('portada'), arriba, true);
+      atras.classList.add('boton-atras'); atras.setAttribute('aria-label', HP.t('boton.portada'));
+      atras.innerHTML = '<svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       d.plata(arriba, G.datos.plata, 52);
       d.el('div', 'espacio', null, arriba);
       if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba).classList.add('comprar');
@@ -95,7 +100,9 @@
       // Local 1: título en cinta y el camino de Días
       const l = 1, NL = HP.NIVELES[l];
       const cinta = d.el('div', 'cinta chica titulo-local', HP.t('mapa.local1'), cont);
-      Object.assign(cinta.style, { top: (L.w > L.h ? 96 : 110) + 'px', left: '50%', right: 'auto', width: 'auto', padding: '0 40px 4px', transform: 'translateX(-50%)' });
+      // en apaisado el título va en la fila de arriba (como en la Tienda): así la Jefa entra arriba de los Días de la primera fila
+      // con TIENDA arriba a la derecha, el título se corre un poco a la izquierda para no tocarla
+      Object.assign(cinta.style, { top: (L.w > L.h ? 18 : 110) + 'px', left: (L.w > L.h && HP.tiendaAbierta() ? 'calc(50% - 50px)' : '50%'), right: 'auto', width: 'auto', padding: '0 40px 4px', transform: 'translateX(-50%)' });
       this.pos = nodos(L);
       this.estado = [];
       let siguiente = null;
@@ -113,6 +120,32 @@
       this.siguiente = siguiente;
       this.jefaEn = siguiente || this.estado.reduce((u, e, i) => (e.jugado ? i + 1 : u), 1); // todo jugado: la Jefa queda en el último
 
+      // Estrellas y Jefa van en el DOM, encima de los círculos (dibujadas en el lienzo quedaban tapadas por los botones)
+      this.estado.forEach((e, i) => {
+        if (!e.meta) return;
+        const p = this.pos[i];
+        const c = d.dibujo(120, 48, (ctx, w) => {
+          for (let k = 0; k < 3; k++) {
+            const ang = (k - 1) * 0.42, x = w / 2 + Math.sin(ang) * 62, y = Math.cos(ang) * 62 - 40;
+            ctx.fillStyle = k < e.estrellas ? '#FFC93C' : '#6B5A4A';
+            D().estrella(ctx, x, y, k === 1 ? 15 : 13); ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+          }
+        }, cont, 'estrellas-nodo');
+        c.style.left = (p.x - 60) + 'px'; c.style.top = (p.y + 36) + 'px';
+      });
+      this.jefaEl = null;
+      if (this.jefaEn) {
+        const p = this.pos[this.jefaEn - 1];
+        const c = d.dibujo(100, 124, () => {}, cont, 'jefa-mapa');
+        // Siempre arriba de su Día, al 80 % y con el pico apoyado en el círculo: así no toca el Día de la fila de arriba
+        this.jefaEsc = 0.8;
+        const jy = p.y - 76;
+        c.style.left = (p.x - 50) + 'px'; c.style.top = (jy - 50) + 'px';
+        c.style.transformOrigin = '50px 50px';
+        this.jefaEl = c; this.jefaDibujada = false;
+      }
+
       // JUGAR grande abajo: juega el próximo Día sin tener que entender el camino [10]. Es el único que respira.
       const prox = HP.proximoDia();
       if (prox) {
@@ -120,14 +153,26 @@
         j.classList.add('grande', 'respira', 'jugar-mapa');
         cont.classList.add('con-jugar');
       }
-
-      // Regalo de regreso (se cuenta cuando pasa)
-      if (G.datos.regaloPendiente) {
-        const a = d.el('p', 'aviso numero', HP.t('regreso'), cont);
-        Object.assign(a.style, { position: 'absolute', left: 0, right: 0, textAlign: 'center', top: (L.w > L.h ? 168 : 180) + 'px', fontSize: '26px' });
-      }
     },
     salir() { HP.dom.limpiar(); },
+    // Devuelve true cuando ya pudo usar el arte (si el sprite no cargó, se reintenta en el próximo cuadro)
+    dibujarJefa(c) {
+      const Dd = D(), ctx = c.getContext('2d'), k = c.width / 100;
+      ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, 100, 124);
+      const R0 = 40, cx = 50, cy = 50;
+      ctx.beginPath(); ctx.arc(cx, cy + 4, R0 + 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx - 14, cy + R0 - 4); ctx.lineTo(cx, cy + R0 + 18); ctx.lineTo(cx + 14, cy + R0 - 4); ctx.closePath();
+      ctx.fillStyle = '#FFF8EA'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.fillStyle = '#FFF8EA'; ctx.fill();
+      let listo = false;
+      ctx.save(); ctx.clip();
+      const s = R0 * 3.1; // la cabeza de la Jefa ocupa el círculo
+      ctx.translate(cx - s * 0.52, cy - s * 0.36);
+      if (Dd.jefaArte) listo = Dd.jefaArte(ctx, 0, 0, s, 'saluda', 'contenta') === true;
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+      return listo;
+    },
     actualizar(dt) { this.t = (this.t || 0) + dt; },
     dibujar(ctx) {
       const L = HP.L(), Dd = D();
@@ -158,33 +203,13 @@
           ctx.fillStyle = '#CFC4B6'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
           Dd.candado(ctx, p.x, p.y + 2, 32);
         }
-        // estrellas de los Días con Meta, en arco debajo del círculo
-        if (e && e.meta) {
-          for (let k = 0; k < 3; k++) {
-            const ang = (k - 1) * 0.42, r = 62, x = p.x + Math.sin(ang) * r, y = p.y + Math.cos(ang) * r - 4;
-            ctx.fillStyle = k < e.estrellas ? '#FFC93C' : '#6B5A4A';
-            Dd.estrella(ctx, x, y, k === 1 ? 15 : 13); ctx.fill();
-            ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-          }
-        }
       });
 
-      // Retrato de la Jefa en un globo redondo con pico, arriba del Día que sigue (como el avatar de los mapas de niveles)
-      if (this.jefaEn) {
-        const p = pos[this.jefaEn - 1], R0 = 40, bob = HP.menosMov() ? 0 : Math.sin(this.t * 3) * 4;
-        const cx = p.x, cy = p.y - 112 + bob;
-        ctx.save();
-        ctx.beginPath(); ctx.arc(cx, cy + 4, R0 + 4, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
-        ctx.beginPath(); ctx.moveTo(cx - 14, cy + R0 - 4); ctx.lineTo(cx, cy + R0 + 18); ctx.lineTo(cx + 14, cy + R0 - 4); ctx.closePath();
-        ctx.fillStyle = '#FFF8EA'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-        ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.fillStyle = '#FFF8EA'; ctx.fill();
-        ctx.save(); ctx.clip();
-        const s = R0 * 3.1; // la cabeza de la Jefa ocupa el círculo
-        ctx.translate(cx - s * 0.52, cy - s * 0.36);
-        if (Dd.jefaArte) Dd.jefaArte(ctx, 0, 0, s, 'saluda', 'contenta');
-        ctx.restore();
-        ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.lineWidth = 5; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-        ctx.restore();
+      // Retrato de la Jefa en un globo redondo con pico, arriba del Día que sigue (canvas propio, encima de los círculos)
+      if (this.jefaEl) {
+        if (!this.jefaDibujada) this.jefaDibujada = this.dibujarJefa(this.jefaEl);
+        const bob = HP.menosMov() ? 0 : Math.sin(this.t * 3) * 4;
+        this.jefaEl.style.transform = 'translateY(' + bob.toFixed(1) + 'px) scale(' + this.jefaEsc + ')';
       }
 
       // Los otros Locales: carteles con candado y estrellas que piden

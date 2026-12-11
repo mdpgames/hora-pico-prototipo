@@ -78,6 +78,16 @@
       const bs = d.el('div', 'botones', null, cont);
       if (this.datos.siguiente) d.boton(HP.t(this.datos.boton || 'boton.seguir'), () => HP.jugarDia(this.datos.siguiente.local, this.datos.siguiente.dia), bs).classList.add('respira');
       d.boton(HP.t('boton.mapa'), () => HP.cambiarEscena('mapa'), bs, !!this.datos.siguiente);
+
+      // La página nunca tiene scroll (pedido de Lutte, 11/12/2026): si las Mejoras no entran, la grilla se achica hasta entrar.
+      const ajustar = () => {
+        grilla.style.zoom = '';
+        const sobra = cont.scrollHeight - cont.clientHeight;
+        if (sobra > 0) grilla.style.zoom = String(Math.max(0.6, (grilla.offsetHeight - sobra) / grilla.offsetHeight));
+      };
+      ajustar();
+      requestAnimationFrame(ajustar);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
     },
 
     salir() { HP.dom.limpiar(); },
