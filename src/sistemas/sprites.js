@@ -5,7 +5,7 @@
   const img = {};
   (window.ARTE_LISTA || []).forEach(n => {
     const i = new Image();
-    i.src = (window.ARTE_DATOS && window.ARTE_DATOS[n]) || 'arte/' + n + '.png?v=1797020988'; // ARTE_DATOS: el HTML único trae el arte adentro
+    i.src = (window.ARTE_DATOS && window.ARTE_DATOS[n]) || 'arte/' + n + '.png?v=1797021885'; // ARTE_DATOS: el HTML único trae el arte adentro
     img[n] = i;
   });
 

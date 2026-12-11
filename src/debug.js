@@ -42,7 +42,7 @@
     nuevo: 'Jugador nuevo',
     mitad: 'Mitad del Local 1',
     local1: 'Local 1 terminado',
-    todo: 'Todo abierto',
+    todo: 'Todo abierto (6 Locales)',
   };
   function aplicarPerfil(nombre) {
     const G = HP.guardado;
@@ -51,9 +51,10 @@
     if (nombre === 'nuevo') { guardar(); return; }
     const hasta = nombre === 'mitad' ? 5 : 10;
     const estrellas = nombre === 'todo' ? 3 : 2;
-    for (let n = 1; n <= hasta; n++) {
-      const R = HP.datosDia(1, n);
-      G.registrarDia(1, n, 40 + n * 8, R.meta ? estrellas : 0, true, !!R.meta);
+    const locales = nombre === 'todo' ? HP.LOCALES : 1; // Todo abierto: los 6 Locales jugados con 3 estrellas
+    for (let l = 1; l <= locales; l++) for (let n = 1; n <= hasta; n++) {
+      const R = HP.datosDia(l, n);
+      if (R) G.registrarDia(l, n, 40 + n * 8, R.meta ? estrellas : 0, true, !!R.meta);
     }
     if (nombre === 'todo') G.datos.plata = 9999;
     guardar();
@@ -167,9 +168,12 @@
     pag('ir');
     sub('Pantallas');
     let f = fila(); b(f, 'Portada', () => HP.cambiarEscena('portada')); b(f, 'Mapa', () => HP.cambiarEscena('mapa')); b(f, 'Tienda', () => HP.cambiarEscena('tienda'));
-    sub('Local 1');
+    let localElegido = 1;
+    const tituloLocal = sub(''); tituloLocal._txt = () => 'Local ' + localElegido; vivos.push(tituloLocal);
+    f = fila(); for (let l = 1; l <= 6; l++) b(f, String(l), () => localElegido = l, { on: () => localElegido === l });
     f = el('div', 'dbg-grilla', null, destino);
-    for (let n = 1; n <= 10; n++) b(f, 'Día ' + n, () => HP.prueba.dia(1, n), { pri: true });
+    for (let n = 1; n <= 10; n++) b(f, 'Día ' + n, () => HP.prueba.dia(localElegido, n), { pri: true });
+    f = fila(); b(f, 'Ver su Mapa', () => { HP.prueba.abrirTodo(); HP.cambiarEscena('mapa', { local: localElegido }); });
     f = fila(); si(f, 'Saltar Previas', D, 'saltarPrevia');
     sub('Día de prueba');
     nota('Un Día corto para probar Perfecto y Racha.');
@@ -311,8 +315,12 @@
       const G = HP.guardado; G.datos.mejoras = G.datos.mejoras || {}; G.datos.mejoras[k] = n; G.guardar();
       if (HP.nombreEscena === 'tienda') HP.cambiarEscena('tienda', HP.escenaActual.datos);
     },
+    // Marca como jugados todos los Días de todos los Locales, con 3 estrellas los que no tenían (así se abren todos los Locales)
     abrirTodo() {
-      for (let n = 1; n <= 10; n++) { const k = '1-' + n; if (!HP.guardado.datos.dias[k]) HP.guardado.datos.dias[k] = { estrellas: 0, mejorPlata: 0, jugado: true }; }
+      for (let l = 1; l <= HP.LOCALES; l++) for (let n = 1; n <= 10; n++) {
+        const k = l + '-' + n, R = HP.datosDia(l, n);
+        if (R && !HP.guardado.datos.dias[k]) HP.guardado.datos.dias[k] = { estrellas: R.meta ? 3 : 0, mejorPlata: 0, jugado: true };
+      }
       HP.guardado.datos.primeraVez = false; HP.guardado.guardar(); HP.cambiarEscena('mapa');
     },
   };

@@ -93,6 +93,7 @@
       const dx = this.sacudir > 0 && !HP.menosMov() ? Math.sin(this.sacudir / 15) * 5 : 0;
       const bob = HP.menosMov() ? 0 : this.bob;
       const info = D.cliente(ctx, this.x + dx, piesY, this.esc, this.aspecto, this.tramo, bob, this.parpadeo < 0);
+      if (this.tipo !== 'vecino') D.accesorio(ctx, this.tipo, this.x + dx, info.cabezaY, info.r);
       if (this.tramo === 'enojado' && this.estado !== 'saliendo') {
         D.nubeEnojo(ctx, this.x + info.r * 0.9, info.cabezaY - info.r * 1.1, 14 * this.esc / 0.6 * 0.6);
       }

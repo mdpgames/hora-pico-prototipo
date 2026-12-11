@@ -46,7 +46,10 @@
     },
 
     tipos: {
-      vecino: { paciencia: 1.0, propina: 1.0 },
+      vecino: { paciencia: 1.0, propina: 1.0 },   // Propina máx. +30 %
+      tranqui: { paciencia: 1.5, propina: 0.5 },  // +15 % (DISENO §7.2)
+      apurado: { paciencia: 0.65, propina: 2.0 }, // +60 %
+      camionero: { paciencia: 1.6, propina: 1.0 }, // pide las 3 cosas del menú
     },
 
     estaciones: {

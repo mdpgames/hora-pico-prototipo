@@ -114,10 +114,24 @@
       const paciencia = R.paciencia_s ? R.paciencia_s * this.factorPaciencia * (this.simulando ? 1 : HP.DBG.pacienciaX) : null;
       // El primer cliente de cada Día del Local 1 nunca se va [07-R4]
       const nuncaSeVa = (i) => i === 0 && (R.local === 1 || R.local === 0);
+      // Tipo de cliente (Vecino, Tranqui, Apurado, Camionero): cambia la paciencia y la Propina (DISENO §7.2)
+      const tipoDe = (i) => {
+        if (R.primerosTipos && R.primerosTipos[i]) return R.primerosTipos[i];
+        if (!R.tipos) return 'vecino';
+        let x = az();
+        for (const k in R.tipos) { if (x < R.tipos[k]) return k; x -= R.tipos[k]; }
+        return 'vecino';
+      };
+      const cliente = (t, i) => {
+        const tipo = tipoDe(i), k = (HP.CFG.tipos[tipo] || HP.CFG.tipos.vecino).paciencia;
+        // el Camionero pide siempre todo el menú (pedido de 3 cosas)
+        const pedido = tipo === 'camionero' && !(R.primeros && R.primeros[i]) ? R.menu.slice() : nuevoPedido(i);
+        return { t, tipo, pedido, paciencia_s: paciencia ? paciencia * k : null, nuncaSeVa: nuncaSeVa(i) };
+      };
       let t = R.primero != null ? R.primero : 1.0;
       if (R.reloj) {
         while (t < this.duracion - 8) {
-          lista.push({ t, pedido: nuevoPedido(lista.length), paciencia_s: paciencia, nuncaSeVa: nuncaSeVa(lista.length) });
+          lista.push(cliente(t, lista.length));
           const frac = t / this.duracion;
           const tramo = R.llegada.find(tr => frac <= tr[0]) || R.llegada[R.llegada.length - 1];
           t += tramo[1] / this.factorClientes * (1 + (az() * 2 - 1) * R.variacion);
@@ -125,7 +139,7 @@
       } else {
         const total = Math.max(1, Math.round(R.clientes * this.factorClientes));
         for (let i = 0; i < total; i++) {
-          lista.push({ t, pedido: nuevoPedido(i), paciencia_s: paciencia, nuncaSeVa: nuncaSeVa(i) });
+          lista.push(cliente(t, i));
           t += R.llegada * (1 + (az() * 2 - 1) * R.variacion);
         }
       }

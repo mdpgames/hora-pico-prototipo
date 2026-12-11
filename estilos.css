@@ -385,3 +385,6 @@ body:not(.vertical) .panel.opciones .opcion:first-child .opcion-info { max-width
 .oferta .opcion-info { max-width: 560px; }
 /* Apaisado: Previa y Resultado más anchos, así las frases ocupan menos renglones (sobre todo con Letra grande) */
 body:not(.vertical) .panel.previa, body:not(.vertical) .panel.resultado { width: 1000px; max-width: 1000px; box-sizing: border-box; }
+/* Mapa: los Locales abiertos son botones en la fila de carteles de abajo */
+.boton.cartel-local { position: absolute; min-width: 0; min-height: 0; padding: 0 0 4px; margin: 0; font-size: 30px; border-radius: 18px; }
+body.vertical .boton.cartel-local { font-size: 24px; }

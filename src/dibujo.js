@@ -198,6 +198,26 @@
     ctx.stroke(); ctx.lineCap = 'butt';
   };
 
+  // Accesorio de cada tipo de cliente (DISENO §7.2): se distinguen por la silueta, no por el color.
+  // Tranqui: sombrero de paja · Apurado: reloj grande al lado de la cabeza · Camionero: gorra.
+  D.accesorio = function (ctx, tipo, cx, cabezaY, r) {
+    if (tipo === 'tranqui') {
+      const y = cabezaY - r * 0.78;
+      ctx.beginPath(); ctx.ellipse(cx, y, r * 1.35, r * 0.28, 0, 0, Math.PI * 2); relleno(ctx, '#E8C66A', 3);
+      D.rr(ctx, cx - r * 0.62, y - r * 0.62, r * 1.24, r * 0.66, r * 0.3); relleno(ctx, '#E8C66A', 3);
+      ctx.fillStyle = '#C9607A'; ctx.fillRect(cx - r * 0.6, y - r * 0.16, r * 1.2, r * 0.14);
+    } else if (tipo === 'apurado') {
+      const x = cx + r * 1.25, y = cabezaY - r * 0.6, rr = r * 0.55;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); relleno(ctx, '#fff', 3);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - rr * 0.7); ctx.moveTo(x, y); ctx.lineTo(x + rr * 0.5, y + rr * 0.15);
+      ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = C.contorno; ctx.stroke();
+    } else if (tipo === 'camionero') {
+      const y = cabezaY - r * 0.55;
+      ctx.beginPath(); ctx.arc(cx, y, r * 0.88, Math.PI, 0); ctx.closePath(); relleno(ctx, '#C94A3A', 3);
+      D.rr(ctx, cx + r * 0.2, y - r * 0.08, r * 1.05, r * 0.22, r * 0.1); relleno(ctx, '#9E3328', 3);
+    }
+  };
+
   // Estrella dorada en círculo: ícono del Perfecto (se distingue del tilde también en gris).
   D.estrellaIcono = function (ctx, cx, cy, r) {
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -484,6 +504,42 @@
           ctx.moveTo(x - s * 0.12, cy - s * 0.15); ctx.lineTo(x + s * 0.12, cy - s * 0.15); ctx.lineTo(x, cy + s * 0.2); ctx.closePath();
           ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.contorno; ctx.stroke();
         });
+        break;
+      case 'perfecto':
+        D.medallon(ctx, cx, cy, s * 0.6, 'listo');
+        D.anillo(ctx, cx, cy, s * 0.42, 0.7, 'perfecto');
+        break;
+      case 'puesto3': case 'puesto4': {
+        const n = clave === 'puesto3' ? 3 : 4, ropas = ['#4A90C2', '#C9607A', '#7BB662', '#E0A030'];
+        for (let i = 0; i < n; i++) D.cliente(ctx, cx + (i - (n - 1) / 2) * s * (n === 3 ? 0.5 : 0.4), cy + s * 0.38, s * (n === 3 ? 0.32 : 0.28) / 120,
+          { ropa: ropas[i], pelo: '#3B2418', piel: '#FFD9B8', ancho: 0.85, cuerpo: 1 + i, cabeza: 1 + ((i + 2) % 5) }, 'contento', 0);
+        break;
+      }
+      case 'tranqui': case 'tranquis': case 'apurado': case 'apurados': case 'camionero': {
+        const tipo = clave.replace(/s$/, ''), info = D.cliente(ctx, cx, cy + s * 0.4, s * 0.34 / 120, { ropa: '#4A90C2', pelo: '#3B2418', piel: '#FFD9B8', ancho: 0.9, cuerpo: 2, cabeza: 3 }, 'contento', 0);
+        D.accesorio(ctx, tipo, cx, info.cabezaY, info.r);
+        break;
+      }
+      case 'racha':
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - s * 0.4 + i * s * 0.4, cy, s * 0.17, 0, Math.PI * 2); relleno(ctx, '#FFC93C', 3); }
+        ctx.fillStyle = C.contorno; ctx.font = (s * 0.22) + 'px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ['1', '2', '3'].forEach((t, i) => ctx.fillText(t, cx - s * 0.4 + i * s * 0.4, cy + 1));
+        break;
+      case 'tresItems':
+        D.hamburguesa(ctx, cx - s * 0.45, cy + s * 0.05, s * 0.42, true);
+        D.papas(ctx, cx, cy, s * 0.42, 'listo');
+        D.vaso(ctx, cx + s * 0.45, cy, s * 0.42, 1, 'agua');
+        break;
+      case 'calor':
+        ctx.beginPath(); ctx.arc(cx, cy, s * 0.26, 0, Math.PI * 2); relleno(ctx, '#FFC93C', 3);
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * s * 0.34, cy + Math.sin(a) * s * 0.34); ctx.lineTo(cx + Math.cos(a) * s * 0.48, cy + Math.sin(a) * s * 0.48); ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#E8602C'; ctx.stroke(); }
+        break;
+      case 'horaPico':
+        for (let i = 0; i < 5; i++) D.cliente(ctx, cx - s * 0.6 + i * s * 0.3, cy + s * 0.38 - (i % 2) * s * 0.06, s * 0.24 / 120,
+          { ropa: ['#4A90C2', '#C9607A', '#7BB662', '#E0A030', '#8E6CC0'][i], pelo: '#3B2418', piel: '#FFD9B8', ancho: 0.85, cuerpo: 1 + i, cabeza: 1 + ((i + 3) % 5) }, 'contento', 0);
+        break;
+      case 'fiestaLocal':
+        D.novedad(ctx, 'fiesta', cx, cy, s);
         break;
       case 'local':
         D.rr(ctx, cx - s * 0.45, cy - s * 0.2, s * 0.9, s * 0.55, s * 0.06); relleno(ctx, '#F3D9B5');

@@ -20,6 +20,7 @@
   HP.jugarDia = function (local, numero) {
     const R = HP.datosDia(local, numero);
     if (!R) return;
+    HP.escenas.mapa.local = local; // al volver, el Mapa muestra este Local
     const ayuda = HP.guardado.derrotas(local, numero) >= HP.CFG.ayuda.derrotasParaAyudar;
     if (!HP.DBG.saltarPrevia && (R.novedad || R.meta || ayuda || HP.guardado.datos.regaloPendiente)) HP.cambiarEscena('previa', { local, dia: numero });
     else HP.cambiarEscena('dia', { local, dia: numero });
@@ -79,8 +80,19 @@
     return out;
   }
 
+  // Carteles de los otros Locales, abajo (5: todos menos el que se está viendo)
+  function carteles(L, actual) {
+    const otros = []; for (let l = 1; l <= HP.LOCALES; l++) if (l !== actual) otros.push(l);
+    const n = otros.length, horizontal = L.w > L.h;
+    const ancho = horizontal ? 210 : 130, alto = horizontal ? 104 : 108, gap = horizontal ? 20 : 8;
+    const total = n * ancho + (n - 1) * gap, x0 = (L.w - total) / 2, y = L.h - alto - (horizontal ? 18 : 40);
+    return otros.map((l, i) => ({ l, x: x0 + i * (ancho + gap), y, ancho, alto }));
+  }
+  const tieneDias = l => !!(HP.NIVELES[l] && HP.NIVELES[l].dias);
+  const abierto = l => tieneDias(l) && HP.guardado.localAbierto(l);
+
   HP.escenas.mapa = {
-    entrar() {
+    entrar(datos) {
       const d = HP.dom, G = HP.guardado, L = HP.L();
       d.limpiar();
       HP.audio.tocar('panel');
@@ -97,9 +109,14 @@
       if (HP.tiendaAbierta()) d.boton(HP.t('boton.tienda'), () => HP.cambiarEscena('tienda'), arriba).classList.add('comprar');
       d.boton(HP.t('boton.opciones'), () => HP.abrirOpciones(), arriba, true);
 
-      // Local 1: título en cinta y el camino de Días
-      const l = 1, NL = HP.NIVELES[l];
-      const cinta = d.el('div', 'cinta chica titulo-local', HP.t('mapa.local1'), cont);
+      // El Local que se ve: el elegido, o el que se estaba viendo (al girar la pantalla), o el del próximo Día, o el último abierto
+      const prox0 = HP.proximoDia();
+      const pedido = (datos && datos.local) || this.local;
+      let l = pedido && abierto(pedido) ? pedido : prox0 ? prox0.local : 1;
+      if (!(pedido && abierto(pedido)) && !prox0) for (let k = 1; k <= HP.LOCALES; k++) if (abierto(k)) l = k;
+      this.local = l;
+      const NL = HP.NIVELES[l];
+      const cinta = d.el('div', 'cinta chica titulo-local', HP.t('mapa.local' + l), cont);
       // en apaisado el título va en la fila de arriba (como en la Tienda): así la Jefa entra arriba de los Días de la primera fila
       // con TIENDA arriba a la derecha, el título se corre un poco a la izquierda para no tocarla
       Object.assign(cinta.style, { top: (L.w > L.h ? 18 : 110) + 'px', left: (L.w > L.h && HP.tiendaAbierta() ? 'calc(50% - 50px)' : '50%'), right: 'auto', width: 'auto', padding: '0 40px 4px', transform: 'translateX(-50%)' });
@@ -147,7 +164,18 @@
       }
 
       // JUGAR grande abajo: juega el próximo Día sin tener que entender el camino [10]. Es el único que respira.
-      const prox = HP.proximoDia();
+      // Los otros Locales abiertos son botones: llevan a su camino de Días
+      this.carteles = carteles(L, l);
+      this.carteles.forEach(c => {
+        if (!abierto(c.l)) return;
+        const b = d.boton(HP.t('mapa.local', { numero: c.l }), () => HP.cambiarEscena('mapa', { local: c.l }), cont, true);
+        b.classList.add('cartel-local');
+        Object.assign(b.style, { left: c.x + 'px', top: c.y + 'px', width: c.ancho + 'px', height: c.alto + 'px' });
+      });
+
+      // JUGAR juega el próximo Día de este Local
+      let prox = null;
+      for (let n = 1; n <= HP.DIAS_POR_LOCAL && !prox; n++) if (G.abierto(l, n) && !G.jugado(l, n)) prox = { local: l, dia: n };
       if (prox) {
         const j = d.boton(HP.t('mapa.jugarDia', { numero: prox.dia }), () => HP.jugarDia(prox.local, prox.dia), cont);
         j.classList.add('grande', 'respira', 'jugar-mapa');
@@ -212,24 +240,19 @@
         this.jefaEl.style.transform = 'translateY(' + bob.toFixed(1) + 'px) scale(' + this.jefaEsc + ')';
       }
 
-      // Los otros Locales: carteles con candado y estrellas que piden
-      const G = HP.guardado, n = HP.LOCALES - 1, horizontal = L.w > L.h;
-      const ancho = horizontal ? 210 : 130, alto = horizontal ? 104 : 108, gap = horizontal ? 20 : 8;
-      const total = n * ancho + (n - 1) * gap, x0 = (L.w - total) / 2, y = L.h - alto - (horizontal ? 18 : 40);
-      for (let i = 0; i < n; i++) {
-        const l = i + 2, x = x0 + i * (ancho + gap);
+      // Los otros Locales cerrados: carteles con candado y las estrellas que piden (los abiertos son botones del DOM)
+      const G = HP.guardado;
+      (this.carteles || carteles(L, this.local || 1)).forEach(({ l, x, y, ancho, alto }) => {
+        if (abierto(l)) return;
         Dd.rr(ctx, x, y + 6, ancho, alto, 18); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
         Dd.rr(ctx, x, y, ancho, alto, 18);
         const gr = ctx.createLinearGradient(0, y, 0, y + alto); gr.addColorStop(0, '#C99A62'); gr.addColorStop(1, '#A87A47');
         ctx.fillStyle = gr; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
         Dd.texto(ctx, HP.t('mapa.local', { numero: l }), x + ancho / 2, y + 28, 30, { alinear: 'center' }); // 09-R3
-        const abierto = G.localAbierto(l);
-        Dd.candado(ctx, x + ancho / 2 - (abierto ? 0 : 34), y + 72, 40);
-        if (!abierto) {
-          ctx.fillStyle = '#FFC93C'; Dd.estrella(ctx, x + ancho / 2 + 10, y + 72, 18); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
-          Dd.texto(ctx, String(G.estrellasParaAbrir(l)), x + ancho / 2 + 34, y + 72, 32);
-        }
-      }
+        Dd.candado(ctx, x + ancho / 2 - 34, y + 72, 40);
+        ctx.fillStyle = '#FFC93C'; Dd.estrella(ctx, x + ancho / 2 + 10, y + 72, 18); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = HP.COLOR.contorno; ctx.stroke();
+        Dd.texto(ctx, String(G.estrellasParaAbrir(l)), x + ancho / 2 + 34, y + 72, 32);
+      });
     },
   };
 })(window.HP);
